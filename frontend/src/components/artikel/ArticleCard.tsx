@@ -18,10 +18,13 @@ interface ArticleCardProps {
 }
 
 export default function ArticleCard({ article }: ArticleCardProps) {
-  const { t: translateLabel } = useLanguage();
+  const { t: translateLabel, language } = useLanguage();
   article = useLocalizedArticle(article);
   const { locale } = useLanguage();
-  const readingTime = getReadingTime(article.content);
+  const readingTime = getReadingTime(
+    article.content,
+    article.contentLanguage ?? 'id',
+  );
   const summary = getArticleSummary(article);
   const authorInitial = (article.author || 'R').charAt(0).toUpperCase();
 
@@ -34,7 +37,7 @@ export default function ArticleCard({ article }: ArticleCardProps) {
         {article.imageUrl ? (
           <AuthImage
             src={article.imageUrl}
-            alt={translateLabel(article.title ?? '')}
+            alt={article.title ?? ''}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
@@ -71,17 +74,29 @@ export default function ArticleCard({ article }: ArticleCardProps) {
           </span>
         </div>
 
-        <h3 className="mb-3 line-clamp-2 text-lg font-bold leading-snug text-gray-950 transition-colors group-hover:text-[#B69133] sm:text-xl">
-          <LocalizedText value={article.title} />
+        {language !== 'id' && article.contentLanguage === 'id' && (
+          <p className="mb-2 text-xs text-amber-800">
+            {translateLabel(
+              'Terjemahan belum tersedia. Artikel ditampilkan dalam Bahasa Indonesia.',
+            )}
+          </p>
+        )}
+        <h3
+          lang={
+            article.contentLanguage === 'zh'
+              ? 'zh-Hans'
+              : (article.contentLanguage ?? 'id')
+          }
+          className="mb-3 line-clamp-2 text-lg font-bold leading-snug text-gray-950 transition-colors group-hover:text-[#B69133] sm:text-xl"
+        >
+          {article.title}
         </h3>
 
         <p className="mb-5 line-clamp-3 text-sm leading-6 text-gray-600">
-          <LocalizedText
-            value={
-              summary ||
-              'Baca artikel kesehatan terbaru dari RAHO Club Premier.'
-            }
-          />
+          {summary ||
+            translateLabel(
+              'Baca artikel kesehatan terbaru dari RAHO Club Premier.',
+            )}
         </p>
 
         <div className="mt-auto flex items-center justify-between gap-4 border-t border-gray-100 pt-4">
@@ -90,7 +105,7 @@ export default function ArticleCard({ article }: ArticleCardProps) {
               <LocalizedText value={authorInitial} />
             </div>
             <span className="truncate text-sm font-semibold text-gray-800">
-              <LocalizedText value={article.author} />
+              {article.author}
             </span>
           </div>
           <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#B69133]">

@@ -1,5 +1,9 @@
 'use client';
-import { LocalizedText, LanguageSwitcher } from '@/components/LanguageProvider';
+import {
+  LocalizedText,
+  LanguageSwitcher,
+  useLanguage,
+} from '@/components/LanguageProvider';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -7,6 +11,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 
 export default function Navbar() {
+  const { t: translateLabel } = useLanguage();
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -45,7 +50,7 @@ export default function Navbar() {
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-black/10 to-black/20"></div>
 
       {/* Navbar Content */}
-      <div className="relative max-w-7xl mx-auto px-6">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
         <div className="flex items-center justify-between h-20">
           {/* Logo */}
           <Link
@@ -58,7 +63,7 @@ export default function Navbar() {
               alt="RAHO CLUB"
               width={100}
               height={20}
-              className="object-contain"
+              className="h-auto w-20 object-contain sm:w-[100px]"
               priority
             />
           </Link>
@@ -104,7 +109,9 @@ export default function Navbar() {
             <button
               className="lg:hidden text-white p-2 z-10 hover:bg-white/10 rounded-lg transition-colors"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              aria-label="Toggle menu"
+              aria-label={translateLabel('Buka atau tutup menu')}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-navigation"
             >
               {isMobileMenuOpen ? (
                 <svg
@@ -141,7 +148,7 @@ export default function Navbar() {
 
         {/* Mobile Menu */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden pb-4 relative">
+          <div id="mobile-navigation" className="lg:hidden pb-4 relative">
             <div className="bg-black/50 backdrop-blur-md rounded-lg p-4 mt-2">
               <div className="flex flex-col space-y-4">
                 {navLinks.map((link) => (

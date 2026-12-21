@@ -69,6 +69,7 @@ const { LanguageContext, LocalizedText, localizeArticle } = load(
   path.join(root, 'components/LanguageProvider.tsx'),
 );
 const dictionary = load(path.join(root, 'lib/translations.json'));
+const chineseDictionary = load(path.join(root, 'lib/translations.zh.json'));
 function render(file, props = {}, language = 'en') {
   const Component = load(path.join(root, file)).default;
   return renderToStaticMarkup(
@@ -85,6 +86,34 @@ function check(name, fn) {
   checks++;
   console.log('PASS', name);
 }
+check(
+  'reviewed Excel rows match EN and ZH; all additional keys have Chinese',
+  () => {
+    const reference = JSON.parse(
+      fs.readFileSync(
+        path.join(__dirname, 'fixtures/reviewed-translations.json'),
+        'utf8',
+      ),
+    );
+    assert.equal(reference.length, 111);
+    for (const row of reference) {
+      assert.equal(
+        translateText(row.id, 'en'),
+        row.en,
+        `${row.sheet}!B${row.row}`,
+      );
+      assert.equal(
+        translateText(row.id, 'zh'),
+        row.zh,
+        `${row.sheet}!C${row.row}`,
+      );
+    }
+    for (const key of Object.keys(dictionary)) {
+      assert.ok(chineseDictionary[key], `Missing Chinese: ${key}`);
+      assert.equal(translateText(key, 'zh'), chineseDictionary[key]);
+    }
+  },
+);
 check('all dictionary entries translate and ID stays intact', () => {
   for (const [id, en] of Object.entries(dictionary)) {
     assert.equal(translateText(id, 'en'), en, id);
@@ -108,6 +137,9 @@ const article = {
   contentEn: '<p>English content</p>',
   excerpt: 'Ringkasan Indonesia',
   excerptEn: 'English summary',
+  titleZh: '中文文章标题',
+  contentZh: '<p>中文文章内容</p>',
+  excerptZh: '中文文章摘要',
   imageUrl: null,
   author: 'Admin',
   category: 'penyakit',
@@ -141,6 +173,92 @@ check('navbar and language buttons in both languages', () => {
   assert.match(id, /Artikel Kesehatan/);
   assert.match(en, /aria-label="English" aria-pressed="true"/);
   assert.match(id, /aria-label="Bahasa Indonesia" aria-pressed="true"/);
+});
+check(
+  'Chinese article selection, complete fallback, summaries, dates and reading estimates',
+  () => {
+    const { getReadingTime } = load(path.join(root, 'lib/articleMeta.ts'));
+    const { parseLanguage, LANGUAGES } = load(
+      path.join(root, 'lib/languages.ts'),
+    );
+    assert.equal(parseLanguage('zh'), 'zh');
+    assert.equal(parseLanguage('unexpected'), 'id');
+    assert.equal(LANGUAGES.zh.htmlLang, 'zh-Hans');
+    assert.equal(LANGUAGES.zh.locale, 'zh-CN');
+    assert.equal(localizeArticle(article, 'zh').content, article.contentZh);
+    assert.equal(
+      localizeArticle({ ...article, excerptZh: '' }, 'zh').excerpt,
+      null,
+    );
+    const partial = localizeArticle({ ...article, contentZh: '' }, 'zh');
+    assert.equal(partial.title, article.title);
+    assert.equal(partial.content, article.content);
+    assert.equal(partial.excerpt, article.excerpt);
+    assert.equal(partial.contentLanguage, 'id');
+    const fallbackCard = render(
+      'components/artikel/ArticleCard.tsx',
+      { article: { ...article, title: 'Terapi Nano Bubble', contentZh: '' } },
+      'zh',
+    );
+    assert.match(fallbackCard, /Terapi Nano Bubble/);
+    assert.match(fallbackCard, /暂未提供中文译文/);
+    assert.equal(getReadingTime('<p>' + '健康'.repeat(600) + '</p>', 'zh'), 3);
+    const detail = render(
+      'components/artikel/ArticleDetailClient.tsx',
+      { initialArticle: article, initialRelatedArticles: [] },
+      'zh',
+    );
+    assert.match(detail, /中文文章标题/);
+    assert.match(detail, /中文文章内容/);
+    assert.match(detail, /文章信息/);
+    assert.match(detail, /zh-Hans/);
+    assert.doesNotMatch(
+      detail,
+      /English title|Judul Indonesia|Ringkasan Indonesia/,
+    );
+    const fallback = render(
+      'components/artikel/ArticleDetailClient.tsx',
+      {
+        initialArticle: { ...article, contentZh: null },
+        initialRelatedArticles: [],
+      },
+      'zh',
+    );
+    assert.match(fallback, /暂未提供中文译文/);
+    assert.match(fallback, /Judul Indonesia/);
+  },
+);
+check('Chinese navigation, public pages and every article surface', () => {
+  const nav = render('components/layout/Navbar.tsx', {}, 'zh');
+  assert.match(nav, /aria-label="简体中文" aria-pressed="true"/);
+  assert.match(nav, /健康文章/);
+  assert.match(nav, /联系我们/);
+  for (const file of [
+    'components/artikel/ArticleCard.tsx',
+    'components/home/KisahPasienSection.tsx',
+    'components/home/ArtikelKesehatanSection.tsx',
+    'components/home/HeroSection5.tsx',
+    'components/home/SolusiSection.tsx',
+    'components/home/TerapiPendukungSection.tsx',
+  ]) {
+    const html = render(file, { article, articles: [article] }, 'zh');
+    assert.match(html, /中文文章标题/, file);
+    assert.doesNotMatch(
+      html,
+      /English title|Judul Indonesia|Ringkasan Indonesia/,
+      file,
+    );
+  }
+  assert.match(render('app/page.tsx', {}, 'zh'), /预约咨询/);
+  assert.match(render('app/tentang-kami/page.tsx', {}, 'zh'), /合作伙伴/);
+  assert.match(render('app/hubungi-kami/page.tsx', {}, 'zh'), /联系/);
+  assert.match(render('app/microsite/page.tsx', {}, 'zh'), /合作伙伴/);
+  assert.equal(
+    translateText('Menampilkan 1–9 dari 12 artikel', 'zh'),
+    '共12篇文章，显示第1–9篇',
+  );
+  assert.equal(translateText('Ke halaman 2', 'zh'), '前往第2页');
+  assert.equal(translateText('Hubungi Klinik A', 'zh'), '联系Klinik A');
 });
 check(
   'language switch and contact share a tightly spaced navbar action group',
@@ -270,6 +388,10 @@ check('canvas title follows language', () => {
   assert.ok(drawn.includes('What Is'));
   assert.ok(drawn.includes('Nanobubble Technology?'));
   assert.ok(!drawn.includes('Apa Itu'));
+  drawn.length = 0;
+  drawBackgroundTexture(ctx, 390, 800, { language: 'zh' });
+  assert.ok(drawn.includes('什么是'));
+  assert.ok(drawn.includes('纳米气泡技术？'));
 });
 check('static translated labels have dictionary coverage', () => {
   const unchanged = new Set([

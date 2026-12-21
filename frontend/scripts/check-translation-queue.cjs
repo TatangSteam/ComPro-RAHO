@@ -28,6 +28,7 @@ const {
   writeTranslationDraft,
   pendingTranslations,
   runTranslationQueue,
+  readStoredTranslationDraft,
 } = load('translationDrafts');
 const articles = [1, 2, 3].map((id) => ({
   id: String(id),
@@ -52,6 +53,63 @@ async function main() {
   };
   const draft = writeTranslationDraft(articles[0], fields, storage);
   assert.deepEqual(readTranslationDraft(articles[0], storage), draft);
+  const zhFields = {
+    titleZh: '中文标题',
+    contentZh: '<p>中文内容</p>',
+    excerptZh: '中文摘要',
+  };
+  const zhDraft = writeTranslationDraft(articles[0], zhFields, storage, 'zh');
+  assert.deepEqual(readTranslationDraft(articles[0], storage, 'zh'), zhDraft);
+  assert.deepEqual(readTranslationDraft(articles[0], storage), draft);
+  const savedEnglish = {
+    ...articles[0],
+    ...fields,
+    updatedAt: '2026-12-02T01:00:00Z',
+  };
+  assert.equal(
+    readTranslationDraft(savedEnglish, storage, 'zh').sourceVersion,
+    savedEnglish.updatedAt,
+  );
+  assert.equal(
+    readTranslationDraft(
+      { ...savedEnglish, content: '<p>Sumber baru</p>' },
+      storage,
+      'zh',
+    ),
+    null,
+  );
+  assert.equal(
+    readTranslationDraft(
+      { ...savedEnglish, titleZh: 'Manual baru' },
+      storage,
+      'zh',
+    ),
+    null,
+  );
+  assert.deepEqual(
+    readStoredTranslationDraft(articles[0].id, 'zh', storage),
+    zhDraft,
+  );
+  const partialZh = writeTranslationDraft(
+    { ...articles[1], titleZh: 'Judul manual', titleEn: 'Existing English' },
+    zhFields,
+    storage,
+    'zh',
+  );
+  assert.equal(partialZh.titleZh, 'Judul manual');
+  assert.equal(partialZh.titleEn, undefined);
+  const legacy = { ...draft };
+  delete legacy.target;
+  delete legacy.sourceSnapshot;
+  delete legacy.targetSnapshot;
+  data.set(
+    'raho-translation-draft:3',
+    JSON.stringify({ ...legacy, articleId: '3' }),
+  );
+  assert.equal(readTranslationDraft(articles[2], storage).target, 'en');
+  console.log(
+    'PASS separate EN/ZH drafts, legacy EN compatibility, safe cross-language rebase and changed source/target rejection',
+  );
   assert.equal(
     readTranslationDraft({ ...articles[0], updatedAt: 'new-version' }, storage),
     null,

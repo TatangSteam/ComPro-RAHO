@@ -9,6 +9,9 @@ datasource db {
 }
 
 model Article {
+  titleZh String?
+  contentZh String?
+  excerptZh String?
   titleEn String?
   contentEn String?
   excerptEn String?

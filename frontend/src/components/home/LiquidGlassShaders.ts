@@ -145,7 +145,7 @@ void main(){
 `;
 
 const canvasFontStack =
-  "'Poppins', 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+  "'Poppins', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
 function setFittedFont(
   ctx: CanvasRenderingContext2D,
@@ -238,7 +238,7 @@ export function drawBackgroundTexture(
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.letterSpacing = '-0.04em';
+  ctx.letterSpacing = language === 'zh' ? '0em' : '-0.04em';
 
   const apaSize = setFittedFont(
     ctx,

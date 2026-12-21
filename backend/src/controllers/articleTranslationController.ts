@@ -1,5 +1,11 @@
 ﻿import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
+import {
+  translationFields,
+  isTranslationTarget,
+  sourceSnapshot,
+  targetSnapshot,
+} from '../utils/articleTranslation';
 const prisma = new PrismaClient();
 const hasText = (value: string) =>
   Boolean(
@@ -9,12 +15,21 @@ const hasText = (value: string) =>
       .trim(),
   );
 
-// Save only English fields, without changing Indonesian content or publication status.
+// Save only the selected language, without changing the source or publication status.
 export async function saveArticleTranslation(
   req: Request,
   res: Response,
 ): Promise<void> {
-  const { titleEn, contentEn, excerptEn, sourceVersion } = req.body;
+  const target = req.body.target ?? 'en';
+  if (!isTranslationTarget(target)) {
+    res.status(400).json({ error: 'Bahasa target harus en atau zh.' });
+    return;
+  }
+  const fields = translationFields[target];
+  const titleEn = req.body[fields.title];
+  const contentEn = req.body[fields.content];
+  const excerptEn = req.body[fields.excerpt];
+  const { sourceVersion } = req.body;
   if (
     typeof titleEn !== 'string' ||
     typeof contentEn !== 'string' ||
@@ -25,11 +40,9 @@ export async function saveArticleTranslation(
     typeof sourceVersion !== 'string' ||
     !Number.isFinite(Date.parse(sourceVersion))
   ) {
-    res
-      .status(400)
-      .json({
-        error: 'Draf terjemahan tidak lengkap atau versi artikel tidak valid.',
-      });
+    res.status(400).json({
+      error: 'Draf terjemahan tidak lengkap atau versi artikel tidak valid.',
+    });
     return;
   }
   try {
@@ -40,17 +53,25 @@ export async function saveArticleTranslation(
       res.status(404).json({ error: 'Artikel tidak ditemukan.' });
       return;
     }
+    // A save in the other language may advance updatedAt. Rebase only when
+    // BOTH the Indonesian source and this target are unchanged since generation.
+    const canRebase =
+      req.body.sourceSnapshot === sourceSnapshot(existing) &&
+      req.body.targetSnapshot === targetSnapshot(existing, target);
+    const version = canRebase ? existing.updatedAt : new Date(sourceVersion);
     const updated = await prisma.article.updateMany({
-      where: { id: req.params.id, updatedAt: new Date(sourceVersion) },
-      data: { titleEn: titleEn.trim(), contentEn, excerptEn: excerptEn.trim() },
+      where: { id: req.params.id, updatedAt: version },
+      data: {
+        [fields.title]: titleEn.trim(),
+        [fields.content]: contentEn,
+        [fields.excerpt]: excerptEn.trim(),
+      },
     });
     if (updated.count !== 1) {
-      res
-        .status(409)
-        .json({
-          error:
-            'Artikel sudah berubah sejak draf dibuat. Muat ulang daftar dan buat atau periksa terjemahan terbaru.',
-        });
+      res.status(409).json({
+        error:
+          'Artikel sudah berubah sejak draf dibuat. Muat ulang daftar dan buat atau periksa terjemahan terbaru.',
+      });
       return;
     }
     const article = await prisma.article.findUnique({
@@ -58,11 +79,9 @@ export async function saveArticleTranslation(
     });
     res.json(article);
   } catch {
-    res
-      .status(500)
-      .json({
-        error:
-          'Terjemahan belum dapat disimpan. Draf tetap tersedia; silakan coba lagi.',
-      });
+    res.status(500).json({
+      error:
+        'Terjemahan belum dapat disimpan. Draf tetap tersedia; silakan coba lagi.',
+    });
   }
 }

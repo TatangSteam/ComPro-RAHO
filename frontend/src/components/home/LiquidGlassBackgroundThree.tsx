@@ -90,6 +90,10 @@ export default function LiquidGlassBackgroundThree({
       bgTexture.needsUpdate = true;
     };
     updateBackground();
+    let disposed = false;
+    document.fonts?.ready.then(() => {
+      if (!disposed) updateBackground();
+    });
     const backgroundRefreshTimers = [
       window.setTimeout(updateBackground, 350),
       window.setTimeout(updateBackground, 1200),
@@ -477,6 +481,7 @@ export default function LiquidGlassBackgroundThree({
 
     // Cleanup
     return () => {
+      disposed = true;
       cancelAnimationFrame(animationId);
       backgroundRefreshTimers.forEach((timer) => window.clearTimeout(timer));
       document.removeEventListener('visibilitychange', handleVisibilityChange);

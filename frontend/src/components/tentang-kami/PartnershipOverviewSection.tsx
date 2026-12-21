@@ -42,7 +42,7 @@ const benefitCards = [
 ];
 
 export default function PartnershipOverviewSection() {
-  const { t: translateLabel } = useLanguage();
+  const { t: translateLabel, language } = useLanguage();
   return (
     <section
       id="partnership-overview"
@@ -63,11 +63,17 @@ export default function PartnershipOverviewSection() {
 
             <div className="mx-auto max-w-4xl text-center">
               <h2 className="font-display text-[44px] font-extrabold leading-none text-[#151515] sm:text-[58px] lg:text-[70px]">
-                <LocalizedText value={'Bertumbuh Bersama,'} />
-                <br />
-                <span className="text-[#EF2626]">
-                  <LocalizedText value={'Partner Kami'} />
-                </span>
+                {language === 'zh' ? (
+                  <LocalizedText value={'Bertumbuh Bersama, Partner Kami'} />
+                ) : (
+                  <>
+                    <LocalizedText value={'Bertumbuh Bersama,'} />
+                    <br />
+                    <span className="text-[#EF2626]">
+                      <LocalizedText value={'Partner Kami'} />
+                    </span>
+                  </>
+                )}
               </h2>
               <p className="mx-auto mt-7 max-w-2xl text-sm leading-6 text-gray-600">
                 <LocalizedText

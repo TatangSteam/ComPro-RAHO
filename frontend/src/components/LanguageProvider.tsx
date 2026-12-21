@@ -11,8 +11,9 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import { Article } from '@/types';
-import { hasText } from '@/lib/articleTranslation';
+import { hasText, articleTranslation } from '@/lib/articleTranslation';
 import { translateText, type Language } from '@/lib/i18n';
+import { LANGUAGES, parseLanguage } from '@/lib/languages';
 
 type LanguageState = {
   language: Language;
@@ -32,7 +33,7 @@ export function useLanguage() {
   return {
     ...context,
     t,
-    locale: context.language === 'en' ? 'en-GB' : 'id-ID',
+    locale: LANGUAGES[context.language].locale,
   };
 }
 
@@ -49,17 +50,15 @@ export function LocalizedText({ value }: { value: ReactNode }) {
 
 export function localizeArticle(article: Article, language: Language): Article {
   if (language === 'id') return article;
-  const content = hasText(article.contentEn)
-    ? article.contentEn!
-    : article.content;
+  const values = articleTranslation(article, language);
+  if (!hasText(values.title) || !hasText(values.content))
+    return { ...article, contentLanguage: 'id' };
   return {
     ...article,
-    title: article.titleEn?.trim() || article.title,
-    content,
-    // Derive the summary from English content when no English excerpt was saved.
-    excerpt:
-      article.excerptEn?.trim() ||
-      (hasText(article.contentEn) ? null : article.excerpt),
+    title: values.title.trim(),
+    content: values.content,
+    contentLanguage: language,
+    excerpt: hasText(values.excerpt) ? values.excerpt.trim() : null,
   };
 }
 
@@ -82,19 +81,19 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
     <div
       className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D6B85A]/40 bg-black/20 p-1 ${compact ? '' : 'shadow-sm'}`}
       role="group"
-      aria-label="Website language"
+      aria-label={language === 'zh' ? '网站语言' : 'Website language'}
     >
-      {(['id', 'en'] as const).map((value) => (
+      {(Object.keys(LANGUAGES) as Language[]).map((value) => (
         <button
           key={value}
           type="button"
-          lang={value}
-          aria-label={value === 'id' ? 'Bahasa Indonesia' : 'English'}
+          lang={LANGUAGES[value].htmlLang}
+          aria-label={LANGUAGES[value].name}
           aria-pressed={language === value}
           onClick={() => setLanguage(value)}
           className={`min-h-10 min-w-11 rounded-full px-3 text-xs font-semibold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4D98A] ${language === value ? 'bg-[#D6B85A] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
         >
-          {value.toUpperCase()}
+          {LANGUAGES[value].label}
         </button>
       ))}
     </div>
@@ -111,15 +110,13 @@ export default function LanguageProvider({
   const isAdmin = pathname.startsWith('/admin');
   useEffect(() => {
     try {
-      updateLanguage(
-        localStorage.getItem('raho-language') === 'en' ? 'en' : 'id',
-      );
+      updateLanguage(parseLanguage(localStorage.getItem('raho-language')));
     } catch {
       /* Storage may be disabled. */
     }
     const syncLanguage = (event: StorageEvent) => {
       if (event.key === 'raho-language')
-        updateLanguage(event.newValue === 'en' ? 'en' : 'id');
+        updateLanguage(parseLanguage(event.newValue));
     };
     window.addEventListener('storage', syncLanguage);
     return () => window.removeEventListener('storage', syncLanguage);
@@ -134,7 +131,7 @@ export default function LanguageProvider({
   }, []);
   const activeLanguage = isAdmin ? 'id' : language;
   useEffect(() => {
-    document.documentElement.lang = activeLanguage;
+    document.documentElement.lang = LANGUAGES[activeLanguage].htmlLang;
   }, [activeLanguage]);
   const context = useMemo(
     () => ({ language: activeLanguage, setLanguage }),

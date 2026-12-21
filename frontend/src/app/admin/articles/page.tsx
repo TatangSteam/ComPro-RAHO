@@ -4,10 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import Link from 'next/link';
-import { translationComplete, hasText } from '@/lib/articleTranslation';
+import {
+  translationComplete,
+  hasText,
+  articleTranslation,
+  translationFields,
+} from '@/lib/articleTranslation';
 import { Article } from '@/types';
+import { LANGUAGES, type TranslationTarget } from '@/lib/languages';
 import {
   pendingTranslations,
+  readStoredTranslationDraft,
   readTranslationDraft,
   removeTranslationDraft,
   writeTranslationDraft,
@@ -23,6 +30,11 @@ export default function AdminArticles() {
   const { isAuthenticated, loading: authLoading } = useRequireAuth();
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
+  const [target, setTarget] = useState<TranslationTarget>('en');
+  const selectedTarget = useRef(target);
+  selectedTarget.current = target;
+  const targetLabel = target === 'zh' ? 'Mandarin' : 'Inggris';
+  const [staleDrafts, setStaleDrafts] = useState(0);
   const [translationFilter, setTranslationFilter] = useState('all');
   const [filter, setFilter] = useState<string>('all');
   const [drafts, setDrafts] = useState<Record<string, TranslationDraft>>({});
@@ -54,9 +66,10 @@ export default function AdminArticles() {
           const response = await axios.patch<Article>(
             `${process.env.NEXT_PUBLIC_API_URL}/articles/${article.id}/translation`,
             {
-              titleEn: draft.titleEn,
-              contentEn: draft.contentEn,
-              excerptEn: draft.excerptEn,
+              ...translationFields(articleTranslation(draft, target), target),
+              target,
+              sourceSnapshot: draft.sourceSnapshot,
+              targetSnapshot: draft.targetSnapshot,
               sourceVersion: draft.sourceVersion,
             },
             {
@@ -67,7 +80,7 @@ export default function AdminArticles() {
               timeout: 30000,
             },
           );
-          removeTranslationDraft(article.id);
+          removeTranslationDraft(article.id, target);
           setArticles((current) =>
             current.map((item) =>
               item.id === article.id ? response.data : item,
@@ -101,7 +114,7 @@ export default function AdminArticles() {
       setTranslationNotice(
         result.succeeded === 0
           ? `Belum ada terjemahan yang tersimpan.${controller.signal.aborted ? ' Proses dihentikan.' : ' Periksa rincian error di bawah dan coba lagi.'}`
-          : `${result.succeeded} terjemahan tersimpan ke artikel, ${result.failed} gagal.${controller.signal.aborted ? ' Proses dihentikan.' : ''} Artikel yang sudah dipublikasikan sekarang menampilkan hasil tersimpan saat EN dipilih.`,
+          : `${result.succeeded} terjemahan tersimpan ke artikel, ${result.failed} gagal.${controller.signal.aborted ? ' Proses dihentikan.' : ''} Artikel yang sudah dipublikasikan sekarang menampilkan hasil tersimpan saat ${LANGUAGES[target].label} dipilih.`,
       );
     } finally {
       translationController.current = null;
@@ -126,6 +139,7 @@ export default function AdminArticles() {
           const response = await axios.post(
             `${process.env.NEXT_PUBLIC_API_URL}/articles/translate`,
             {
+              target,
               title: article.title,
               content: article.content,
               excerpt: article.excerpt || '',
@@ -140,7 +154,12 @@ export default function AdminArticles() {
           );
           if (controller.signal.aborted)
             throw new DOMException('Translation cancelled', 'AbortError');
-          const draft = writeTranslationDraft(article, response.data);
+          const draft = writeTranslationDraft(
+            article,
+            response.data,
+            undefined,
+            target,
+          );
           setDrafts((current) => ({ ...current, [article.id]: draft }));
         },
         setProgress,
@@ -172,11 +191,11 @@ export default function AdminArticles() {
         setTranslationNotice(
           result.succeeded === 0
             ? 'Belum ada draf yang berhasil dibuat. Periksa rincian error di bawah, lalu coba lagi setelah layanan terjemahan siap.'
-            : `${result.succeeded} draf berhasil dibuat, ${result.failed} gagal. Periksa Draf untuk mengedit, atau klik Simpan Semua Draf ke Artikel agar versi EN tampil di website.`,
+            : `${result.succeeded} draf berhasil dibuat, ${result.failed} gagal. Periksa Draf untuk mengedit, atau klik Simpan Semua Draf ke Artikel agar versi ${LANGUAGES[target].label} tampil di website.`,
         );
         if (openEditor && result.succeeded === 1)
           router.push(
-            `/admin/articles/edit/${targets[0].id}?translationDraft=1#translation`,
+            `/admin/articles/edit/${targets[0].id}?translationDraft=1&target=${target}#translation`,
           );
       }
     } finally {
@@ -189,7 +208,7 @@ export default function AdminArticles() {
     if (isAuthenticated && !authLoading) {
       fetchArticles();
     }
-  }, [isAuthenticated, authLoading]);
+  }, [isAuthenticated, authLoading, target]);
 
   const fetchArticles = async () => {
     try {
@@ -198,11 +217,16 @@ export default function AdminArticles() {
       );
       setArticles(res.data);
       const storedDrafts: Record<string, TranslationDraft> = {};
+      const activeTarget = selectedTarget.current;
+      let stale = 0;
       for (const article of res.data) {
-        const draft = readTranslationDraft(article);
+        const draft = readTranslationDraft(article, undefined, activeTarget);
+        if (!draft && readStoredTranslationDraft(article.id, activeTarget))
+          stale++;
         if (draft) storedDrafts[article.id] = draft;
       }
       setDrafts(storedDrafts);
+      setStaleDrafts(stale);
     } catch (error) {
       console.error('Error fetching articles:', error);
     } finally {
@@ -217,7 +241,8 @@ export default function AdminArticles() {
     try {
       await axios.delete(`${process.env.NEXT_PUBLIC_API_URL}/articles/${id}`);
       setArticles(articles.filter((a) => a.id !== id));
-      removeTranslationDraft(id);
+      removeTranslationDraft(id, 'en');
+      removeTranslationDraft(id, 'zh');
       setDrafts((current) => {
         const next = { ...current };
         delete next[id];
@@ -237,8 +262,8 @@ export default function AdminArticles() {
         (translationFilter === 'draft'
           ? Boolean(drafts[a.id])
           : translationFilter === 'complete'
-            ? translationComplete(a)
-            : !translationComplete(a))),
+            ? translationComplete(a, target)
+            : !translationComplete(a, target))),
   );
 
   const getCategoryLabel = (category: string) => {
@@ -309,10 +334,39 @@ export default function AdminArticles() {
           className="mb-6 rounded-xl border border-yellow-200 bg-white p-5 shadow-sm"
           aria-label="Terjemahan artikel"
         >
+          <label className="mb-4 block text-sm font-medium">
+            Bahasa terjemahan
+            <select
+              className="ml-3 rounded border p-2"
+              value={target}
+              disabled={translationBusy}
+              onChange={(e) => {
+                setTarget(e.target.value as TranslationTarget);
+                setDrafts({});
+                setProgress(null);
+                setTranslationErrors([]);
+                setTranslationNotice('');
+              }}
+            >
+              <option value="en">Inggris (EN)</option>
+              <option value="zh">Mandarin (中文)</option>
+            </select>
+          </label>
+          <p className="mb-3 text-sm text-gray-600">
+            Draf sementara tersimpan di tab ini. Simpan hasil yang sudah
+            diperiksa sebelum menutup tab.
+          </p>
+          {staleDrafts > 0 && (
+            <p role="status" className="mb-3 text-sm text-amber-800">
+              {staleDrafts} draf lama perlu diperiksa ulang karena sumber atau
+              terjemahan berubah. Draf lama tetap tersimpan sampai Anda membuat
+              penggantinya.
+            </p>
+          )}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">
-                Translate Artikel ID → EN
+                Terjemahan Artikel ID → {LANGUAGES[target].label}
               </h2>
               <p className="mt-1 text-sm text-gray-600">
                 Buat draf untuk semua artikel yang belum lengkap, termasuk di
@@ -320,18 +374,18 @@ export default function AdminArticles() {
               </p>
               <p className="mt-1 text-sm text-gray-600">
                 Draf belum tampil di website. Periksa hasilnya, lalu klik Simpan
-                Semua Draf ke Artikel agar versi EN tersedia. Anda tetap bisa
-                mengedit terjemahan setelah disimpan.
+                Semua Draf ke Artikel agar versi {LANGUAGES[target].label}{' '}
+                tersedia. Anda tetap bisa mengedit terjemahan setelah disimpan.
               </p>
             </div>
             <button
               type="button"
               disabled={
                 translationBusy ||
-                pendingTranslations(articles, drafts).length === 0
+                pendingTranslations(articles, drafts, target).length === 0
               }
               onClick={() =>
-                translateArticles(pendingTranslations(articles, drafts))
+                translateArticles(pendingTranslations(articles, drafts, target))
               }
               className="shrink-0 rounded-lg bg-yellow-600 px-4 py-3 font-medium text-white hover:bg-yellow-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -339,7 +393,7 @@ export default function AdminArticles() {
                 ? savingDrafts
                   ? 'Menyimpan...'
                   : 'Menerjemahkan...'
-                : `Translate Semua yang Belum Lengkap (${pendingTranslations(articles, drafts).length})`}
+                : `Translate Semua yang Belum Lengkap (${pendingTranslations(articles, drafts, target).length})`}
             </button>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -358,8 +412,8 @@ export default function AdminArticles() {
                 : `Simpan Semua Draf ke Artikel (${Object.keys(drafts).length})`}
             </button>
             <p className="text-sm text-gray-600">
-              Menyimpan hanya kolom EN. Isi Indonesia dan status publikasi
-              tetap.
+              Menyimpan hanya kolom {LANGUAGES[target].label}. Isi Indonesia dan
+              status publikasi tetap.
             </p>
           </div>
           {progress && (
@@ -460,7 +514,7 @@ export default function AdminArticles() {
         </div>
 
         <label className="mb-6 block">
-          Terjemahan Inggris
+          Terjemahan {targetLabel}
           <select
             className="ml-3 rounded border p-2"
             value={translationFilter}
@@ -472,10 +526,11 @@ export default function AdminArticles() {
             </option>
             <option value="missing">
               Belum lengkap (
-              {articles.filter((a) => !translationComplete(a)).length})
+              {articles.filter((a) => !translationComplete(a, target)).length})
             </option>
             <option value="complete">
-              Lengkap ({articles.filter(translationComplete).length})
+              Lengkap (
+              {articles.filter((a) => translationComplete(a, target)).length})
             </option>
           </select>
         </label>
@@ -564,11 +619,11 @@ export default function AdminArticles() {
                       <p className="mt-2 text-xs text-gray-600">
                         {drafts[article.id]
                           ? 'Draf EN siap diperiksa'
-                          : translationComplete(article)
+                          : translationComplete(article, target)
                             ? 'EN lengkap'
-                            : hasText(article.titleEn) ||
-                                hasText(article.contentEn) ||
-                                hasText(article.excerptEn)
+                            : Object.values(
+                                  articleTranslation(article, target),
+                                ).some(hasText)
                               ? 'EN sebagian'
                               : 'Belum ada EN'}
                       </p>
@@ -585,23 +640,24 @@ export default function AdminArticles() {
                         Lihat
                       </Link>
                       <Link
-                        href={`/admin/articles/edit/${article.id}${drafts[article.id] ? '?translationDraft=1' : ''}#translation`}
+                        href={`/admin/articles/edit/${article.id}${drafts[article.id] ? `?translationDraft=1&target=${target}` : `?target=${target}`}#translation`}
                         className="text-yellow-600 hover:text-yellow-900 mr-4"
                       >
                         {drafts[article.id]
                           ? 'Periksa Draf'
                           : 'Edit Artikel / Terjemahan'}
                       </Link>
-                      {!translationComplete(article) && !drafts[article.id] && (
-                        <button
-                          type="button"
-                          disabled={translationBusy}
-                          onClick={() => translateArticles([article], true)}
-                          className="mr-4 rounded-lg bg-yellow-50 px-3 py-2 text-yellow-800 hover:bg-yellow-100 disabled:opacity-50"
-                        >
-                          Translate ke EN
-                        </button>
-                      )}
+                      {!translationComplete(article, target) &&
+                        !drafts[article.id] && (
+                          <button
+                            type="button"
+                            disabled={translationBusy}
+                            onClick={() => translateArticles([article], true)}
+                            className="mr-4 rounded-lg bg-yellow-50 px-3 py-2 text-yellow-800 hover:bg-yellow-100 disabled:opacity-50"
+                          >
+                            Translate ke {LANGUAGES[target].label}
+                          </button>
+                        )}
                       <button
                         disabled={translationBusy}
                         onClick={() => handleDelete(article.id)}

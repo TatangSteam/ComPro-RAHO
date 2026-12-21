@@ -99,7 +99,7 @@ export default function PartnerNetworkSection({
   error = false,
   onRetry,
 }: PartnerNetworkSectionProps) {
-  const { t: translateLabel } = useLanguage();
+  const { t: translateLabel, language } = useLanguage();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const { cabangLocations, partnershipLocations } = useMemo(() => {
@@ -151,11 +151,18 @@ export default function PartnerNetworkSection({
             id={titleId}
             className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[42px]"
           >
-            <LocalizedText value={'Jaringan '} />
-            <span className="text-[#A58028]">
-              <LocalizedText value={'Partner Kami'} />
-            </span>{' '}
-            <LocalizedText value={' di Indonesia'} />
+            {language === 'zh' ? (
+              <LocalizedText value={'Jaringan Partner Kami di Indonesia'} />
+            ) : (
+              <>
+                {' '}
+                <LocalizedText value={'Jaringan '} />
+                <span className="text-[#A58028]">
+                  <LocalizedText value={'Partner Kami'} />
+                </span>{' '}
+                <LocalizedText value={' di Indonesia'} />
+              </>
+            )}{' '}
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[#6C665C] sm:text-base">
             <LocalizedText

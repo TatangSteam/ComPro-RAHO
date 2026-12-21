@@ -17,6 +17,7 @@ interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  readOnly?: boolean;
 }
 
 type EditorBoundaryProps = RichTextEditorProps & { children: ReactNode };
@@ -43,6 +44,7 @@ export class EditorBoundary extends Component<
         <textarea
           aria-label={this.props.placeholder || 'Konten artikel HTML'}
           rows={12}
+          readOnly={this.props.readOnly}
           value={this.props.value}
           onChange={(event) => this.props.onChange(event.target.value)}
           className="w-full rounded-lg border border-gray-300 p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-yellow-600"
@@ -63,6 +65,7 @@ export default function RichTextEditor({
   value,
   onChange,
   placeholder,
+  readOnly = false,
 }: RichTextEditorProps) {
   const modules = useRef({
     toolbar: [
@@ -96,8 +99,10 @@ export default function RichTextEditor({
         value={safeValue}
         onChange={onChange}
         placeholder={placeholder}
+        readOnly={readOnly}
       >
         <ReactQuill
+          readOnly={readOnly}
           theme="snow"
           value={safeValue}
           onChange={onChange}

@@ -8,7 +8,9 @@
     "start": "next start",
     "check:i18n": "node scripts/check-i18n.cjs",
     "check:translations": "node scripts/check-translation-queue.cjs",
-    "check:editor": "node scripts/check-rich-text-editor.cjs"
+    "check:editor": "node scripts/check-rich-text-editor.cjs",
+    "check:language": "node scripts/check-language-preference.cjs",
+    "check:translation-editor": "node scripts/check-translation-editor.cjs"
   },
   "dependencies": {
     "axios": "^1.6.2",

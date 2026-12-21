@@ -1,4 +1,5 @@
-import { LocalizedText } from '@/components/LanguageProvider';
+'use client';
+import { LocalizedText, useLanguage } from '@/components/LanguageProvider';
 import { Handshake, MapPin, Sparkles } from 'lucide-react';
 
 interface TabNavigationProps {
@@ -10,6 +11,7 @@ export default function TabNavigation({
   activeTab,
   onTabClick,
 }: TabNavigationProps) {
+  const { language } = useLanguage();
   const isTentangActive = activeTab === 'umum';
   const isPartnershipActive = activeTab === 'partnership-overview';
   const isLokasiActive =
@@ -26,15 +28,21 @@ export default function TabNavigation({
         </div>
 
         <h1 className="font-display max-w-5xl text-[46px] font-extrabold leading-[0.98] tracking-normal text-[#111111] sm:text-[64px] lg:text-[82px]">
-          <LocalizedText value={'Tentang Raho Club'} />
-          <LocalizedText value={' '} />
-          <span className="text-[#B69133]">
-            <LocalizedText value={'Premier'} />
-          </span>
-          <br />
-          <span className="text-[#B69133]">
-            <LocalizedText value={'dan Partnership'} />
-          </span>
+          {language === 'zh' ? (
+            <LocalizedText value={'Tentang RAHO Premier dan Partnership'} />
+          ) : (
+            <>
+              <LocalizedText value={'Tentang Raho Club'} />
+              <LocalizedText value={' '} />
+              <span className="text-[#B69133]">
+                <LocalizedText value={'Premier'} />
+              </span>
+              <br />
+              <span className="text-[#B69133]">
+                <LocalizedText value={'dan Partnership'} />
+              </span>
+            </>
+          )}
         </h1>
 
         <p className="mt-8 max-w-5xl text-base leading-8 text-[#7a7a7a] sm:text-lg md:text-xl md:leading-9">

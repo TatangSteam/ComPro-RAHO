@@ -1,7 +1,8 @@
 'use client';
-import { LocalizedText } from '@/components/LanguageProvider';
+import { LocalizedText, useLanguage } from '@/components/LanguageProvider';
 
 export default function HeroSection3() {
+  const { language } = useLanguage();
   return (
     <section
       id="partnership"
@@ -26,11 +27,19 @@ export default function HeroSection3() {
         {/* Main Heading */}
         <div className="text-center mb-6 py-2">
           <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 mb-2 px-4">
-            <LocalizedText value={'Kenapa Bergabung'} />
+            {language === 'zh' ? (
+              <LocalizedText value={'Kenapa Bergabung dengan Raho Premier?'} />
+            ) : (
+              <>
+                <LocalizedText value={'Kenapa Bergabung'} />
+              </>
+            )}
           </h2>
-          <h3 className="text-4xl md:text-5xl lg:text-6xl font-bold bg-gradient-to-r from-[#B69133] via-[#D6B85A] to-[#B69133] bg-clip-text text-transparent px-4 pb-3 leading-tight">
-            <LocalizedText value={'dengan Raho Premier?'} />
-          </h3>
+          {language !== 'zh' && (
+            <h3 className="text-4xl md:text-5xl lg:text-6xl font-bold bg-gradient-to-r from-[#B69133] via-[#D6B85A] to-[#B69133] bg-clip-text text-transparent px-4 pb-3 leading-tight">
+              <LocalizedText value={'dengan Raho Premier?'} />
+            </h3>
+          )}
         </div>
 
         {/* Subtitle */}

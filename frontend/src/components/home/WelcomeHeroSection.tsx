@@ -6,7 +6,7 @@ import { ArrowDown, ArrowRight } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 
 export default function WelcomeHeroSection() {
-  const { t: translateLabel } = useLanguage();
+  const { t: translateLabel, language } = useLanguage();
   const exploreNanoBubble = (event: React.MouseEvent<HTMLAnchorElement>) => {
     const section = document.getElementById('nano-bubble');
     if (!section) return;
@@ -38,18 +38,27 @@ export default function WelcomeHeroSection() {
             id="welcome-heading"
             className="text-[clamp(2rem,4.3vw,3.75rem)] font-semibold leading-[1.1] tracking-tight"
           >
-            <span className="block">
-              <LocalizedText value={'Pulihkan'} />
-            </span>
-            <span className="block">
-              <LocalizedText value={'Keseimbangan.'} />
-            </span>
-            <span className="block text-[#E4C477]">
-              <LocalizedText value={'Perbarui'} />
-            </span>
-            <span className="block text-[#E4C477]">
-              <LocalizedText value={'Kualitas Hidup.'} />
-            </span>
+            {language === 'zh' ? (
+              <LocalizedText
+                value={'Pulihkan Keseimbangan. Perbarui Kualitas Hidup.'}
+              />
+            ) : (
+              <>
+                {' '}
+                <span className="block">
+                  <LocalizedText value={'Pulihkan'} />
+                </span>
+                <span className="block">
+                  <LocalizedText value={'Keseimbangan.'} />
+                </span>
+                <span className="block text-[#E4C477]">
+                  <LocalizedText value={'Perbarui'} />
+                </span>
+                <span className="block text-[#E4C477]">
+                  <LocalizedText value={'Kualitas Hidup.'} />
+                </span>
+              </>
+            )}{' '}
           </h1>
           <p className="mt-6 max-w-md text-sm leading-7 text-[#F2EBDF] sm:text-base">
             <LocalizedText

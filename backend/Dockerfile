@@ -27,6 +27,7 @@ COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
 # Copy build output and prisma client
 COPY --from=builder /usr/src/app/dist ./dist
 COPY --from=builder /usr/src/app/prisma ./prisma
+COPY --from=builder /usr/src/app/scripts ./scripts
 
 # Entrypoint for loading secrets
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh

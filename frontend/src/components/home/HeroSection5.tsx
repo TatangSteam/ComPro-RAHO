@@ -210,7 +210,7 @@ export default function HeroSection5({ articles }: HeroSection5Props) {
                       <div className="relative w-full h-48 overflow-hidden">
                         <Image
                           src={article.imageUrl}
-                          alt={translateLabel(article.title ?? '')}
+                          alt={article.title ?? ''}
                           fill
                           data-lightbox-image="true"
                           data-lightbox-src={article.imageUrl}
@@ -247,7 +247,7 @@ export default function HeroSection5({ articles }: HeroSection5Props) {
 
                       {/* Title */}
                       <h3 className="text-xl font-bold text-white mb-3 line-clamp-2 group-hover:text-yellow-500 transition-colors">
-                        <LocalizedText value={article.title} />
+                        {article.title}
                       </h3>
 
                       {/* Excerpt */}

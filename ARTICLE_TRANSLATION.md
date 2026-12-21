@@ -1,83 +1,129 @@
-# Automatic article translation
+# Website and article translations: ID / EN / 中文
 
-## Included translation engine setup
+The public website supports Indonesian, English and Simplified Chinese. Admin remains in Indonesian and provides separate English and Mandarin article editors.
 
-The repository includes a LibreTranslate container with Indonesian and English models. The local Compose profile binds it only to `127.0.0.1:5100`. Production keeps it on the internal Docker network without publishing a port. Model downloads are persisted in a named volume; wait for the container to become healthy on first startup.
+## Reviewed website copy
 
-For local npm development, start Docker Desktop, then run from the repository root:
+The source workbook is RAHO_Premier_Website_Translation_Reviewed_ID_EN_ZH.xlsx. Its 111 content rows represent 104 unique Indonesian keys. The checked-in reference is frontend/scripts/fixtures/reviewed-translations.json, with sheet and row provenance. Both dictionaries match every reviewed EN/ZH value, including the two English entries corrected during this implementation.
 
-```sh
+frontend/src/lib/translations.json remains the English dictionary. frontend/src/lib/translations.zh.json contains Simplified Chinese, including labels outside the workbook. Keep both dictionaries complete when adding public text. Use LocalizedText or useLanguage().t for UI text. Saved article content is selected from language-specific database fields and is not translated with the static UI dictionary.
+
+The preference persists in raho-language and synchronises across tabs. Chinese uses internal code zh, document language zh-Hans and date locale zh-CN. Switching to admin uses Indonesian without erasing the public preference. Desktop/mobile navbar and microsite have the same three options. Chinese fonts use installed CJK fallbacks; canvas redraws after fonts become ready.
+
+## Article fields and fallback
+
+Indonesian uses title/content/excerpt. English uses titleEn/contentEn/excerptEn. Chinese uses titleZh/contentZh/excerptZh. The additive migrations preserve existing articles and must run before deploying the new backend.
+
+A target title and body must both be non-empty before the public site selects that version. Otherwise, the full Indonesian version is used and article cards/detail identify the fallback. A missing translated summary is derived from the translated body. Admin considers a translation complete when it also has a summary if the Indonesian source has one. Dates follow the selected UI language. Chinese reading time is estimated at 400 Han characters per minute plus 220 Latin words per minute for mixed text.
+
+The article selector is shared by detail pages, cards, related articles, home carousels and patient stories. Public reads use fresh article data. Existing slugs and publication status are preserved.
+
+## Translation engine
+
+Start Docker Desktop, then run from the repository root:
+
+~~~sh
 docker compose --profile translation up -d translation
 docker compose --profile translation ps translation
-```
+~~~
 
-Set `TRANSLATION_API_URL=http://127.0.0.1:5100/translate` in `backend/.env`, leave `TRANSLATION_API_KEY` empty for the included private engine, and restart the npm backend. These local values have been added to this workspace without replacing existing settings. A reusable template is in `backend/.env.translation.example`.
+The included service loads id/en/zh models and stores them in its persistent volume. Model installation takes time on the first run. Health checks verify that /languages advertises Indonesian with English and Chinese targets; a running container alone does not establish readiness. Depending on the engine version, the Chinese target may be advertised as zh or zh-Hans.
 
-For production Docker, run on the deployment server:
+For an npm backend, configure backend/.env and restart the backend:
 
-```sh
+~~~text
+TRANSLATION_API_URL=http://127.0.0.1:5100/translate
+TRANSLATION_API_KEY=
+~~~
+
+For production Compose, the service is internal and the backend defaults to http://translation:5000/translate. No translation port is published. Hosted compatible services can override TRANSLATION_API_URL and TRANSLATION_API_KEY through Compose environment configuration. Keep provider credentials server-side.
+
+Check actual database coverage and model readiness from backend:
+
+~~~sh
+npm run translations:status
+~~~
+
+The generator accepts target en or zh; old requests without target default to en. It returns the matching title/content/excerpt fields as an editable draft. It sends text format for title/summary and HTML format for article bodies. Missing configuration or failed generation leaves editor content unchanged. Generation and translation-only saving require an authenticated admin token.
+
+## Admin workflow for existing and new articles
+
+1. Open Admin > Articles and select Inggris (EN) or Mandarin (中文).
+2. Filter incomplete translations, generate one draft or generate all incomplete articles across categories.
+3. Open Periksa Draf, review the target title, summary and body, and correct them as needed.
+4. Save through Simpan Artikel, or use Simpan Semua Draf ke Artikel after reviewing the drafts. Only saved database fields appear publicly.
+5. For a new article, write the Indonesian source and complete/generate the English and Mandarin sections before saving.
+
+Generation of incomplete articles preserves existing manually entered target fields. The editor asks before regenerating a non-empty target. Editing Indonesian source during generation causes the outdated result to be rejected. Editing English does not replace Mandarin, and vice versa.
+
+Batch generation/saving runs sequentially, reports progress and failures, supports cancellation, and preserves completed drafts. Authentication, configuration, rate-limit and browser-storage failures stop generation. Retry failed articles after resolving the cause; complete articles are skipped.
+
+Temporary drafts remain in sessionStorage in the current tab. EN keeps the legacy storage key; ZH has its own key. Old EN drafts remain readable. Closing the tab clears temporary drafts, so save reviewed work first. A changed source or target makes a draft stale without deleting its stored contents; the admin list reports stale drafts. Saving the other language may safely rebase a draft only if both the Indonesian source and the selected target still match the snapshots from generation.
+
+PATCH /api/articles/:id/translation only updates fields of the requested language. It checks sourceVersion and uses an atomic version condition. Safe rebase additionally requires sourceSnapshot and targetSnapshot. Conflicts return 409. The edit form also sends its loaded version to avoid overwriting newer changes from another tab.
+
+The rich-text editor has a separate recovery boundary and editable HTML fallback. Indonesian, English and Mandarin editors retain independent values. Generating a translation never changes publication status.
+
+## Reviewed translations for the initial 16 local articles
+
+backend/prisma/data/reviewed-article-translations.json contains complete EN/ZH titles, summaries and bodies for the 16 articles present in the configured local database on 21 December 2026. Translations were checked against the supplied Indonesian source for meaning, paragraph/list coverage, names and numbers. Medical statements and testimonials remain source content; this is a language review.
+
+The importer matches each article by slug and a SHA-256 fingerprint of its exact Indonesian title, body and summary. It fills only missing fields, preserves existing translations and article properties, and checks version conflicts. Articles absent or changed on another server are reported rather than overwritten. Repeated application leaves already-filled articles unchanged.
+
+From backend, preview and then apply to the configured database:
+
+~~~sh
+npm run translations:apply-reviewed
+npm run translations:apply-reviewed -- --write
+npm run translations:status
+~~~
+
+Local result: 16/16 articles complete in EN and 16/16 complete in ZH. The source and publication properties were compared before/after, and a second importer pass reported zero updates. The pre-migration local backup is temp/company-profile-before-zh.dump. This local result does not establish the article count or coverage of a separate production database.
+
+## Production deployment
+
+Back up the deployment database. Build both API and web images, apply the additive migrations, and deploy both applications:
+
+~~~sh
+docker compose -f docker-compose.prod.yml build backend frontend
 docker compose -f docker-compose.prod.yml up -d translation
-docker compose -f docker-compose.prod.yml ps translation
-docker compose -f docker-compose.prod.yml up -d --force-recreate backend
-```
+docker compose -f docker-compose.prod.yml run --rm migrate
+docker compose -f docker-compose.prod.yml up -d --force-recreate backend frontend
+~~~
 
-Production Compose now explicitly passes `TRANSLATION_API_URL` and `TRANSLATION_API_KEY` to the backend. Its default is `http://translation:5000/translate`. Editing `backend/.env` alone does not configure the production runner image. Hosted compatible providers can override these variables through the root Compose `.env` before recreating the backend.
+Use the container entrypoint for commands that need DATABASE_URL from Docker secrets. docker compose exec does not run that entrypoint automatically:
 
-Test with non-article sample text before generating drafts:
+~~~sh
+docker compose -f docker-compose.prod.yml exec backend /usr/local/bin/entrypoint.sh npm run translations:apply-reviewed
+docker compose -f docker-compose.prod.yml exec backend /usr/local/bin/entrypoint.sh npm run translations:apply-reviewed -- --write
+docker compose -f docker-compose.prod.yml exec backend /usr/local/bin/entrypoint.sh npm run translations:status
+~~~
 
-```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:5100/translate -Method Post -ContentType application/json -Body '{"q":"Selamat pagi","source":"id","target":"en","format":"text"}'
-```
+Review the import report on the target server. If its source differs from the local reference, generate/review translations through admin for those articles. No seed/reset command is required. The backend runner includes the importer, reference data and status script.
 
-References: [LibreTranslate installation](https://docs.libretranslate.com/guides/installation/) and [official Compose example](https://github.com/LibreTranslate/LibreTranslate/blob/main/docker-compose.yml).
+The browser language preference does not create separate locale URLs. Server metadata, canonical URLs and sitemap continue to use the current route strategy. Separate Mandarin indexing and server-rendered share previews require a further SEO routing change. Article JSON-LD records the language of the selected article content.
 
-Existing articles are detected in Admin > Articles. Filter by incomplete/complete English translation, open an article, and click **Buat Terjemahan Otomatis ID ? EN**. Generated title, summary, and HTML content are editable drafts; click the existing Save button after reviewing. Existing English fields require confirmation before replacement. Generation failures do not change the fields. This also works on new articles.
+## Verification
 
-Backend configuration (server-side only):
+~~~sh
+# frontend
+npm run check:i18n
+npm run check:language
+npm run check:translations
+npm run check:translation-editor
+npm run check:editor
+npx tsc --noEmit
+npm run build
 
-```
-TRANSLATION_API_URL=https://YOUR-LIBRETRANSLATE-SERVER/translate
-TRANSLATION_API_KEY=YOUR_KEY_IF_REQUIRED
-```
+# backend
+npm run check:translation-generate
+npm run check:translation-save
+npm run build
+npm run translations:status
+~~~
 
-Use a LibreTranslate-compatible server with Indonesian (`id`) and English (`en`) language models installed. Requests preserve HTML using `format: html` for article bodies. The endpoint requires an authenticated admin token. No translation request is made until the admin clicks Generate. A missing service returns a configuration message; there is no placeholder translation.
+Regression checks cover exact Excel mappings, all dictionary keys, all article surfaces, CJK reading estimates, language persistence/reload/tab synchronisation, admin language isolation, three independent editors and their fallback, partial-translation preservation, legacy drafts, safe rebasing, conflicts, cancellation and service errors. Local HTTP checks also exercised real ID-to-ZH generation, HTML preservation, authentication, stale-save rejection and article reads.
 
-Run `npx prisma migrate deploy` and `npx prisma generate` in backend before deploying the article translation fields. Restart backend after setting environment variables.
+Interactive visual review could not run in this session because the Computer Use native pipe was unavailable. Automated component checks and HTTP/build checks passed; desktop/mobile appearance should still receive a visual check before public deployment.
 
-API reference: https://docs.libretranslate.com/api/operations/translate/
-
-
-## Website language coverage
-
-The public UI uses React `LocalizedText` and the `useLanguage` hook instead of DOM mutation. The dictionary includes reviewed spreadsheet translations and additional page-specific labels. Whitespace is normalised before lookup, and split headings, accessibility labels, placeholders, empty/error states, category labels and the canvas title are included. The ID/EN switch is integrated into the responsive navbar; the microsite has its own switch. The language preference persists across navigation/reloads and synchronises between tabs. Admin pages continue in Indonesian.
-
-All public article entry points (cards, detail, related articles, home carousels and patient stories) select saved English fields. When an English excerpt is missing but English content exists, the summary is derived from that content. Article dates use the selected locale. If no English content is saved, the original article remains the fallback; the static UI dictionary cannot generate a translation of arbitrary database content. Configure the translation provider, generate a draft in Admin > Articles, review it, then save it.
-
-Validation: run `npm run check:i18n` and `npx tsc --noEmit` in frontend. The regression checks cover dictionary entries, static label coverage, both language variants, public pages, article surfaces, dates, location states, accessibility labels and canvas rendering. New user-facing strings should use `LocalizedText` or `t` and have a corresponding dictionary entry.
-
-
-## Admin list translation buttons
-
-Admin > Articles now has a **Translate ke EN** button for each incomplete article, and **Translate Semua yang Belum Lengkap** for all incomplete articles across categories. The bulk action skips complete articles and valid pending drafts. It processes one article at a time, reports progress and errors, and supports cancellation. Configuration, authentication, rate-limit and browser-storage failures stop the batch; completed drafts remain available. Missing service configuration is reported by the existing backend endpoint.
-
-Generated drafts live in `sessionStorage` in the current browser tab. They are not saved to the database or shown publicly until reviewed and saved. Click **Periksa Draf** to load a draft into the rich-text editor, edit it, and click **Simpan Artikel**. Existing non-empty English fields are preserved when completing partial translations. Closing the tab clears temporary drafts. If the article has changed since generation, its old draft is rejected using the article version (`updatedAt`). Successful article saves remove the temporary draft. No automatic publishing or publication-status changes occur during generation.
-
-Run `npm run check:translations` in frontend to verify draft persistence, stale-version handling, manual English preservation, queue sequencing, error handling, cancellation and storage limits.
-
-
-## Publishing saved English fields
-
-Generating a draft does not save it to the article. After reviewing the generated drafts in Admin > Articles, use **Simpan Semua Draf ke Artikel** to save English fields in a batch. Alternatively, open **Periksa Draf**, edit the text and use the editor's existing Save button. English can still be edited after saving. Only already-published articles become visible publicly; saving a translation never changes the original publication status or Indonesian content.
-
-Batch saving uses authenticated `PATCH /api/articles/:id/translation` with the draft's `sourceVersion`. It updates only `titleEn`, `contentEn` and `excerptEn`. A stale draft returns 409 instead of overwriting a newer edit. Successful saves remove temporary drafts. Article API reads and server-side article fetches bypass caches, and the public listing refreshes when the selected language changes.
-
-The ID/EN switch is grouped directly beside Contact Us in the desktop navbar. Both use a shared flex group with a small fixed gap rather than separate `justify-between` slots.
-
-Deploy both backend and frontend images for these changes. Backend regression check: `npm run check:translation-save`; frontend checks: `npm run check:i18n` and `npm run check:translations`.
-
-
-## Editor recovery
-
-The rich-text editor has an isolated error boundary: if its lazy-loaded module or render fails, the article form stays available with an editable HTML textarea containing the current value. Indonesian and English editor values stay separate. The fallback does not automatically save or reload the page. The admin article route also has retry/reload navigation instead of a generic white error screen. Failed API loads display a retry panel instead of an empty edit form, and unavailable browser storage is handled explicitly.
-
-The obsolete standalone `bullet` format was removed for Quill 2; bulleted lists remain available through the `list` format and toolbar. `npm run check:editor` mounts both real editors in a DOM test, checks independent editing and StrictMode cleanup, and simulates a failed editor module to verify fallback editing and content preservation. This is a regression/recovery test, not proof of a specific production crash cause.
+References: [LibreTranslate models](https://docs.libretranslate.com/guides/supported_languages/), [language capability API](https://docs.libretranslate.com/api/operations/languages/), [translation API](https://docs.libretranslate.com/api/operations/translate/).

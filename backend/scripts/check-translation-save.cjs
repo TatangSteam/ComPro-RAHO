@@ -9,10 +9,11 @@ const file = path.resolve(
 );
 let stored,
   failDatabase = false;
+let expectedSuffix = 'En';
 const articleApi = {
   async findUnique() {
     if (failDatabase) throw Error('database');
-    return stored ? { ...stored } : null;
+    return stored ? { ...stored, updatedAt: new Date(stored.updatedAt) } : null;
   },
   async updateMany({ where, data }) {
     if (
@@ -22,9 +23,9 @@ const articleApi = {
     )
       return { count: 0 };
     assert.deepEqual(Object.keys(data).sort(), [
-      'contentEn',
-      'excerptEn',
-      'titleEn',
+      'content' + expectedSuffix,
+      'excerpt' + expectedSuffix,
+      'title' + expectedSuffix,
     ]);
     stored = { ...stored, ...data, updatedAt: '2026-12-02T02:00:00.000Z' };
     return { count: 1 };
@@ -34,14 +35,28 @@ const mod = new Module(file, module);
 mod.filename = file;
 mod.paths = Module._nodeModulePaths(path.dirname(file));
 const original = mod.require.bind(mod);
+const utilsFile = path.resolve(__dirname, '../src/utils/articleTranslation.ts');
+const utils = new Module(utilsFile, module);
+utils.filename = utilsFile;
+utils._compile(
+  ts.transpileModule(fs.readFileSync(utilsFile, 'utf8'), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+    },
+  }).outputText,
+  utilsFile,
+);
 mod.require = (name) =>
-  name === '@prisma/client'
-    ? {
-        PrismaClient: class {
-          article = articleApi;
-        },
-      }
-    : original(name);
+  name === '../utils/articleTranslation'
+    ? utils.exports
+    : name === '@prisma/client'
+      ? {
+          PrismaClient: class {
+            article = articleApi;
+          },
+        }
+      : original(name);
 mod._compile(
   ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: {
@@ -95,6 +110,56 @@ async function main() {
   const stale = await run({ ...body, titleEn: 'stale' });
   assert.equal(stale.code, 409);
   assert.equal(stored.titleEn, body.titleEn);
+  expectedSuffix = 'Zh';
+  stored = {
+    ...source,
+    titleEn: 'Keep English',
+    contentEn: '<p>Keep EN</p>',
+    excerptEn: 'Keep summary',
+  };
+  const zhBody = {
+    target: 'zh',
+    titleZh: '中文标题',
+    contentZh: '<h2>中文内容</h2><p>正文</p>',
+    excerptZh: '中文摘要',
+    sourceVersion: source.updatedAt,
+    titleEn: 'Do not replace EN',
+  };
+  const zh = await run(zhBody);
+  assert.equal(zh.code, 200);
+  assert.equal(stored.titleZh, zhBody.titleZh);
+  assert.equal(stored.titleEn, 'Keep English');
+  assert.equal(stored.content, source.content);
+  const before = { ...source };
+  stored = {
+    ...before,
+    titleEn: 'Saved EN in another request',
+    updatedAt: '2026-12-02T01:30:00.000Z',
+  };
+  const rebaseBody = {
+    ...zhBody,
+    sourceSnapshot: utils.exports.sourceSnapshot(before),
+    targetSnapshot: utils.exports.targetSnapshot(before, 'zh'),
+  };
+  assert.equal((await run(rebaseBody)).code, 200);
+  stored = {
+    ...before,
+    content: 'Changed Indonesian',
+    updatedAt: '2026-12-02T01:30:00.000Z',
+  };
+  assert.equal((await run(rebaseBody)).code, 409);
+  stored = {
+    ...before,
+    titleZh: 'Other manual Chinese',
+    updatedAt: '2026-12-02T01:30:00.000Z',
+  };
+  assert.equal((await run(rebaseBody)).code, 409);
+  assert.equal((await run({ ...zhBody, target: 'ja' })).code, 400);
+  assert.equal((await run({ ...zhBody, contentZh: '<p><br></p>' })).code, 400);
+  expectedSuffix = 'En';
+  console.log(
+    'PASS Chinese-only save, EN preservation, cross-language rebase and source/target conflicts',
+  );
   for (const invalid of [
     { ...body, sourceVersion: 'invalid' },
     { ...body, titleEn: '' },

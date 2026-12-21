@@ -186,17 +186,15 @@ export default function TerapiPendukungSection({
 
                 {/* Title */}
                 <h3 className="text-lg sm:text-xl font-bold mb-2 sm:mb-3">
-                  <LocalizedText value={article.title} />
+                  {article.title}
                 </h3>
 
                 {/* Excerpt */}
                 <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4 line-clamp-3">
-                  <LocalizedText
-                    value={
-                      article.excerpt ||
-                      'Pelajari lebih lanjut tentang terapi pendukung untuk kondisi ini.'
-                    }
-                  />
+                  {article.excerpt ||
+                    translateLabel(
+                      'Pelajari lebih lanjut tentang terapi pendukung untuk kondisi ini.',
+                    )}
                 </p>
 
                 {/* CTA Link */}

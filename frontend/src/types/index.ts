@@ -1,4 +1,8 @@
 export interface Article {
+  titleZh?: string | null;
+  contentZh?: string | null;
+  excerptZh?: string | null;
+  contentLanguage?: 'id' | 'en' | 'zh';
   titleEn?: string | null;
   contentEn?: string | null;
   excerptEn?: string | null;
@@ -53,8 +57,8 @@ export interface Admin {
   name: string | null;
   role: 'superadmin' | 'admin' | 'editor';
   isActive: boolean;
-  locationId: string | null;   // NEW: FK to Location
-  location?: Location | null;  // NEW: Location data
+  locationId: string | null; // NEW: FK to Location
+  location?: Location | null; // NEW: Location data
   createdAt: string;
   updatedAt: string;
 }

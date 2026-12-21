@@ -3,7 +3,6 @@ import { LocalizedText, useLanguage } from '@/components/LanguageProvider';
 
 import { useLocalizedArticle } from '@/components/LanguageProvider';
 import Link from 'next/link';
-import Script from 'next/script';
 import {
   ArrowLeft,
   BookOpen,
@@ -31,13 +30,16 @@ export default function ArticleDetailClient({
   initialArticle: Article;
   initialRelatedArticles: Article[];
 }) {
-  const { t: translateLabel } = useLanguage();
+  const { t: translateLabel, language } = useLanguage();
   const article = useLocalizedArticle(initialArticle);
   const relatedArticles = initialRelatedArticles;
 
   const summary = getArticleSummary(article);
   const { locale } = useLanguage();
-  const readingTime = getReadingTime(article.content);
+  const readingTime = getReadingTime(
+    article.content,
+    article.contentLanguage ?? 'id',
+  );
   const categoryLabel = getCategoryLabel(article.category);
   const publishedDate = formatArticleDate(article.createdAt, undefined, locale);
   const updatedDate = formatArticleDate(article.updatedAt, undefined, locale);
@@ -45,6 +47,10 @@ export default function ArticleDetailClient({
   const articleJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Article',
+    inLanguage:
+      article.contentLanguage === 'zh'
+        ? 'zh-Hans'
+        : (article.contentLanguage ?? 'id'),
     headline: article.title,
     image: article.imageUrl
       ? `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '')}${article.imageUrl}`
@@ -72,13 +78,25 @@ export default function ArticleDetailClient({
 
   return (
     <>
-      <Script
+      <script
         id="article-json-ld"
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(articleJsonLd).replace(/</g, '\\u003c'),
+        }}
       />
 
       <main className="min-h-screen bg-[#f8f6f1]">
+        {language !== 'id' && article.contentLanguage === 'id' && (
+          <p
+            role="status"
+            className="bg-amber-50 px-6 py-3 text-center text-sm text-amber-900"
+          >
+            {translateLabel(
+              'Terjemahan belum tersedia. Artikel ditampilkan dalam Bahasa Indonesia.',
+            )}
+          </p>
+        )}
         <section className="relative overflow-hidden bg-[#171717] text-white">
           {article.imageUrl && (
             <AuthImage
@@ -112,19 +130,19 @@ export default function ArticleDetailClient({
               </div>
 
               <h1 className="text-3xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-                <LocalizedText value={article.title} />
+                {article.title}
               </h1>
 
               {summary && (
                 <p className="mt-6 max-w-3xl text-base leading-7 text-white/75 sm:text-lg">
-                  <LocalizedText value={summary} />
+                  {summary}
                 </p>
               )}
 
               <div className="mt-8 flex flex-wrap gap-3 text-sm text-white/75">
                 <span className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/10 px-3 py-2 backdrop-blur">
                   <User className="h-4 w-4 text-[#F4D98A]" />
-                  <LocalizedText value={article.author} />
+                  {article.author}
                 </span>
                 <span className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/10 px-3 py-2 backdrop-blur">
                   <CalendarDays className="h-4 w-4 text-[#F4D98A]" />
@@ -156,7 +174,7 @@ export default function ArticleDetailClient({
                       <LocalizedText value={'Penulis'} />
                     </dt>
                     <dd className="mt-1 font-semibold text-gray-950">
-                      <LocalizedText value={article.author} />
+                      {article.author}
                     </dd>
                   </div>
                   <div>
@@ -204,14 +222,21 @@ export default function ArticleDetailClient({
               </div>
             </aside>
 
-            <article className="order-1 min-w-0 overflow-hidden rounded-lg border border-[#eadfca] bg-white shadow-sm lg:order-2">
+            <article
+              lang={
+                article.contentLanguage === 'zh'
+                  ? 'zh-Hans'
+                  : (article.contentLanguage ?? 'id')
+              }
+              className="order-1 min-w-0 overflow-hidden rounded-lg border border-[#eadfca] bg-white shadow-sm lg:order-2"
+            >
               {article.imageUrl && (
                 <figure className="border-b border-[#eadfca] bg-[#f4efe4]">
                   <AuthImage
                     src={article.imageUrl}
-                    alt={translateLabel(article.title ?? '')}
+                    alt={article.title ?? ''}
                     data-lightbox-image="true"
-                    data-lightbox-title={translateLabel(article.title ?? '')}
+                    data-lightbox-title={article.title ?? ''}
                     className="h-64 w-full cursor-zoom-in object-cover sm:h-96 lg:h-[480px]"
                   />
                 </figure>

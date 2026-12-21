@@ -1,9 +1,10 @@
 'use client';
-import { LocalizedText } from '@/components/LanguageProvider';
+import { LocalizedText, useLanguage } from '@/components/LanguageProvider';
 
 import Image from 'next/image';
 
 export default function HeroSection2() {
+  const { language } = useLanguage();
   const partners = [
     { id: 1, name: 'Loving', image: '/assets/Hero2/Rectangle 158.png' },
     {
@@ -131,13 +132,24 @@ export default function HeroSection2() {
             {/* Main Heading */}
             <div>
               <h2 className="text-3xl md:text-3xl lg:text-3xl font-bold text-gray-900 leading-tight mb-4">
-                <LocalizedText
-                  value={'Membangun Kesehatan Lebih Baik dengan'}
-                />
-                <LocalizedText value={' '} />
-                <span className="bg-gradient-to-r from-[#B69133] via-[#D6B85A] to-[#B69133] bg-clip-text text-transparent">
-                  <LocalizedText value={'Teknologi Nano Bubble'} />
-                </span>
+                {language === 'zh' ? (
+                  <LocalizedText
+                    value={
+                      'Membangun Kesehatan Lebih Baik dengan Teknologi Nano Bubble'
+                    }
+                  />
+                ) : (
+                  <>
+                    {' '}
+                    <LocalizedText
+                      value={'Membangun Kesehatan Lebih Baik dengan'}
+                    />
+                    <LocalizedText value={' '} />
+                    <span className="bg-gradient-to-r from-[#B69133] via-[#D6B85A] to-[#B69133] bg-clip-text text-transparent">
+                      <LocalizedText value={'Teknologi Nano Bubble'} />
+                    </span>
+                  </>
+                )}{' '}
               </h2>
               <p className="text-lg text-gray-600 leading-relaxed">
                 <LocalizedText

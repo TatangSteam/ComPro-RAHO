@@ -4,7 +4,10 @@ import { uploadToMinio, deleteFromMinio } from '../utils/fileUpload';
 
 const prisma = new PrismaClient();
 
-export const getAllArticles = async (req: Request, res: Response): Promise<void> => {
+export const getAllArticles = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const articles = await prisma.article.findMany({
@@ -16,7 +19,10 @@ export const getAllArticles = async (req: Request, res: Response): Promise<void>
   }
 };
 
-export const getArticleById = async (req: Request, res: Response): Promise<void> => {
+export const getArticleById = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const article = await prisma.article.findUnique({
@@ -32,7 +38,10 @@ export const getArticleById = async (req: Request, res: Response): Promise<void>
   }
 };
 
-export const getArticleBySlug = async (req: Request, res: Response): Promise<void> => {
+export const getArticleBySlug = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const article = await prisma.article.findUnique({
@@ -48,9 +57,26 @@ export const getArticleBySlug = async (req: Request, res: Response): Promise<voi
   }
 };
 
-export const createArticle = async (req: Request, res: Response): Promise<void> => {
+export const createArticle = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const { title, slug, content, excerpt, author, category, published, titleEn, contentEn, excerptEn } = req.body;
+    const {
+      title,
+      slug,
+      content,
+      excerpt,
+      author,
+      category,
+      published,
+      titleEn,
+      contentEn,
+      excerptEn,
+      titleZh,
+      contentZh,
+      excerptZh,
+    } = req.body;
     let imageUrl: string | null = null;
 
     if (req.file) {
@@ -63,13 +89,17 @@ export const createArticle = async (req: Request, res: Response): Promise<void> 
         titleEn,
         contentEn,
         excerptEn,
+        titleZh,
+        contentZh,
+        excerptZh,
         slug,
         content,
         excerpt: excerpt || '',
         author: author || 'Admin',
         category: category || 'umum',
         imageUrl,
-        published: typeof published === 'boolean' ? published : published === 'true',
+        published:
+          typeof published === 'boolean' ? published : published === 'true',
       },
     });
 
@@ -80,15 +110,54 @@ export const createArticle = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-export const updateArticle = async (req: Request, res: Response): Promise<void> => {
+export const updateArticle = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
-    const { title, slug, content, excerpt, author, category, published, titleEn, contentEn, excerptEn } = req.body;
+    const {
+      title,
+      slug,
+      content,
+      excerpt,
+      author,
+      category,
+      published,
+      titleEn,
+      contentEn,
+      excerptEn,
+      titleZh,
+      contentZh,
+      excerptZh,
+    } = req.body;
     const existingArticle = await prisma.article.findUnique({
       where: { id: req.params.id },
     });
 
     if (!existingArticle) {
       res.status(404).json({ error: 'Article not found' });
+      return;
+    }
+
+    if (
+      req.body.sourceVersion !== undefined &&
+      (typeof req.body.sourceVersion !== 'string' ||
+        !Number.isFinite(Date.parse(req.body.sourceVersion)))
+    ) {
+      res
+        .status(400)
+        .json({ error: 'Versi artikel tidak valid. Muat ulang editor.' });
+      return;
+    }
+    if (
+      req.body.sourceVersion &&
+      new Date(req.body.sourceVersion).getTime() !==
+        existingArticle.updatedAt.getTime()
+    ) {
+      res.status(409).json({
+        error:
+          'Artikel sudah diubah di tempat lain. Isian editor belum disimpan; salin perubahan Anda sebelum memuat ulang artikel terbaru.',
+      });
       return;
     }
 
@@ -102,30 +171,44 @@ export const updateArticle = async (req: Request, res: Response): Promise<void> 
     }
 
     const article = await prisma.article.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id, updatedAt: existingArticle.updatedAt },
       data: {
         title,
         titleEn,
         contentEn,
         excerptEn,
+        titleZh,
+        contentZh,
+        excerptZh,
         slug,
         content,
         excerpt: excerpt || '',
         author: author || existingArticle.author,
         category: category || existingArticle.category,
         imageUrl,
-        published: typeof published === 'boolean' ? published : published === 'true',
+        published:
+          typeof published === 'boolean' ? published : published === 'true',
       },
     });
 
     res.json(article);
   } catch (error) {
     console.error('Error updating article:', error);
+    if ((error as { code?: string }).code === 'P2025') {
+      res.status(409).json({
+        error:
+          'Artikel berubah selama penyimpanan. Isian Anda belum disimpan; periksa versi artikel terbaru.',
+      });
+      return;
+    }
     res.status(500).json({ error: (error as Error).message });
   }
 };
 
-export const deleteArticle = async (req: Request, res: Response): Promise<void> => {
+export const deleteArticle = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
   try {
     const article = await prisma.article.findUnique({
       where: { id: req.params.id },

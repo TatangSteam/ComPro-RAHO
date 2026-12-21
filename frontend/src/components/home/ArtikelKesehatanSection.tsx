@@ -85,7 +85,7 @@ export default function ArtikelKesehatanSection({
                     {article.imageUrl ? (
                       <AuthImage
                         src={article.imageUrl}
-                        alt={translateLabel(article.title ?? '')}
+                        alt={article.title ?? ''}
                         data-lightbox-image="true"
                         data-lightbox-title={translateLabel(
                           article.title ?? '',
@@ -125,17 +125,15 @@ export default function ArtikelKesehatanSection({
 
                   {/* Title */}
                   <h3 className="font-bold text-base sm:text-lg mb-2 sm:mb-3 group-hover:text-yellow-600 transition-colors line-clamp-2">
-                    <LocalizedText value={article.title} />
+                    {article.title}
                   </h3>
 
                   {/* Excerpt */}
                   <p className="text-gray-600 text-xs sm:text-sm mb-3 sm:mb-4 line-clamp-2 leading-relaxed">
-                    <LocalizedText
-                      value={
-                        article.excerpt ||
-                        'Baca artikel kesehatan terbaru dari kami untuk informasi kesehatan yang bermanfaat.'
-                      }
-                    />
+                    {article.excerpt ||
+                      translateLabel(
+                        'Baca artikel kesehatan terbaru dari kami untuk informasi kesehatan yang bermanfaat.',
+                      )}
                   </p>
 
                   {/* Read More Link */}

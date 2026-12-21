@@ -79,12 +79,13 @@ async function main() {
     const [form, setForm] = React.useState({
       id: '<h2>Judul</h2><p>Isi Indonesia</p>',
       en: '<p>English article</p>',
+      zh: '<p>中文文章</p>',
     });
     values = form;
     return React.createElement(
       'div',
       null,
-      ...['id', 'en'].map((key) =>
+      ...['id', 'en', 'zh'].map((key) =>
         React.createElement(Editor, {
           key,
           value: form[key],
@@ -101,8 +102,8 @@ async function main() {
     );
     await new Promise((resolve) => setTimeout(resolve, 100));
   });
-  assert.equal(document.querySelectorAll('.ql-editor').length, 2);
-  assert.equal(document.querySelectorAll('.ql-toolbar').length, 2);
+  assert.equal(document.querySelectorAll('.ql-editor').length, 3);
+  assert.equal(document.querySelectorAll('.ql-toolbar').length, 3);
   const editors = [...document.querySelectorAll('.ql-container')].map(
     (element) => Quill.find(element),
   );
@@ -111,6 +112,12 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, 25));
   });
   assert.match(normalise(values.id), /Updated Indonesian content/);
+  await React.act(async () => {
+    editors[2].setText('已编辑中文内容\n');
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+  assert.match(values.zh, /已编辑中文内容/);
+  assert.match(normalise(values.en), /English article/);
   assert.match(normalise(values.en), /English article/);
   await React.act(async () => {
     editors[1].setText('Updated English content\n');
@@ -119,7 +126,7 @@ async function main() {
   assert.match(normalise(values.en), /Updated English content/);
   assert.match(normalise(values.id), /Updated Indonesian content/);
   console.log(
-    'PASS both editors mount in StrictMode without duplicate toolbars; editing ID and EN independently preserves the other language',
+    'PASS three editors mount in StrictMode; ID, EN and ZH edits preserve other languages',
   );
   await React.act(async () => root.unmount());
   const FailingEditor = loadEditor(() => {
@@ -136,10 +143,11 @@ async function main() {
     console.error = oldError;
   }
   const areas = document.querySelectorAll('textarea');
-  assert.equal(areas.length, 2);
+  assert.equal(areas.length, 3);
   assert.match(areas[0].value, /Isi Indonesia/);
   assert.match(areas[1].value, /English article/);
-  assert.equal(document.querySelectorAll('[role="alert"]').length, 2);
+  assert.equal(document.querySelectorAll('[role="alert"]').length, 3);
+  assert.match(areas[2].value, /中文文章/);
   await React.act(async () =>
     Simulate.change(areas[1], {
       target: { value: '<p>Edited in fallback</p>' },
@@ -148,7 +156,7 @@ async function main() {
   assert.equal(values.en, '<p>Edited in fallback</p>');
   assert.match(normalise(values.id), /Isi Indonesia/);
   console.log(
-    'PASS failed editor uses editable fallback without blanking form or losing ID/EN content',
+    'PASS failed editor uses editable fallback without losing ID/EN/ZH content',
   );
   await React.act(async () => fallbackRoot.unmount());
   dom.window.close();

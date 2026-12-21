@@ -92,17 +92,15 @@ export default function SolusiSection({ articles }: SolusiSectionProps) {
 
                   {/* Title */}
                   <h3 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
-                    <LocalizedText value={firstArticle.title} />
+                    {firstArticle.title}
                   </h3>
 
                   {/* Excerpt */}
                   <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-                    <LocalizedText
-                      value={
-                        firstArticle.excerpt ||
-                        'Pelajari lebih lanjut tentang solusi medis ini.'
-                      }
-                    />
+                    {firstArticle.excerpt ||
+                      translateLabel(
+                        'Pelajari lebih lanjut tentang solusi medis ini.',
+                      )}
                   </p>
                 </div>
 
@@ -111,7 +109,7 @@ export default function SolusiSection({ articles }: SolusiSectionProps) {
                   <div className="rounded-xl sm:rounded-2xl overflow-hidden h-48 sm:h-56 md:h-64">
                     <img
                       src={firstArticle.imageUrl}
-                      alt={translateLabel(firstArticle.title ?? '')}
+                      alt={firstArticle.title ?? ''}
                       loading="lazy"
                       data-lightbox-image="true"
                       data-lightbox-title={translateLabel(
@@ -139,17 +137,15 @@ export default function SolusiSection({ articles }: SolusiSectionProps) {
 
               {/* Title */}
               <h3 className="text-lg sm:text-xl font-bold mb-3 sm:mb-4">
-                <LocalizedText value={article.title} />
+                {article.title}
               </h3>
 
               {/* Excerpt */}
               <p className="text-sm sm:text-base text-gray-600 leading-relaxed line-clamp-4">
-                <LocalizedText
-                  value={
-                    article.excerpt ||
-                    'Pelajari lebih lanjut tentang solusi medis ini.'
-                  }
-                />
+                {article.excerpt ||
+                  translateLabel(
+                    'Pelajari lebih lanjut tentang solusi medis ini.',
+                  )}
               </p>
             </Link>
           ))}

@@ -6,6 +6,7 @@ import axios from 'axios';
 import Link from 'next/link';
 import AuthImage from '@/components/Shared/AuthImage';
 import RichTextEditor from '@/components/Shared/RichTextEditor';
+import ArticleTranslationEditor from '@/components/admin/ArticleTranslationEditor';
 import { toDisplayHtml } from '@/lib/sanitizeHtml';
 import { Article } from '@/types';
 import {
@@ -24,7 +25,14 @@ export default function EditArticle() {
   const [currentImageUrl, setCurrentImageUrl] = useState<string>('');
   const [translating, setTranslating] = useState(false);
   const [translationMessage, setTranslationMessage] = useState('');
+  const [loadedDraftTarget, setLoadedDraftTarget] = useState<
+    'en' | 'zh' | null
+  >(null);
+  const [sourceVersion, setSourceVersion] = useState('');
   const [formData, setFormData] = useState({
+    titleZh: '',
+    contentZh: '',
+    excerptZh: '',
     titleEn: '',
     contentEn: '',
     excerptEn: '',
@@ -64,6 +72,7 @@ export default function EditArticle() {
         `${process.env.NEXT_PUBLIC_API_URL}/articles/by-id/${params.id}`,
       );
       const article = res.data;
+      setSourceVersion(article.updatedAt);
       if (
         !article ||
         typeof article.title !== 'string' ||
@@ -74,7 +83,14 @@ export default function EditArticle() {
       const hasRequestedDraft =
         new URLSearchParams(window.location.search).get('translationDraft') ===
         '1';
-      const draft = hasRequestedDraft ? readTranslationDraft(article) : null;
+      const requestedTarget =
+        new URLSearchParams(window.location.search).get('target') === 'zh'
+          ? 'zh'
+          : 'en';
+      const draft = hasRequestedDraft
+        ? readTranslationDraft(article, undefined, requestedTarget)
+        : null;
+      setLoadedDraftTarget(draft ? requestedTarget : null);
       if (hasRequestedDraft)
         setTranslationMessage(
           draft
@@ -82,6 +98,12 @@ export default function EditArticle() {
             : 'Draf tidak tersedia atau artikel sudah berubah. Silakan buat terjemahan baru.',
         );
       setFormData({
+        titleZh: draft?.titleZh ?? article.titleZh ?? '',
+        contentZh:
+          (draft?.contentZh ?? article.contentZh)
+            ? toDisplayHtml((draft?.contentZh ?? article.contentZh)!)
+            : '',
+        excerptZh: draft?.excerptZh ?? article.excerptZh ?? '',
         titleEn: draft?.titleEn ?? article.titleEn ?? '',
         contentEn:
           (draft?.contentEn ?? article.contentEn)
@@ -109,52 +131,6 @@ export default function EditArticle() {
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const generateTranslation = async () => {
-    if (!formData.title.trim() || isContentEmpty(formData.content)) {
-      setTranslationMessage('Isi judul dan konten Indonesia terlebih dahulu.');
-      return;
-    }
-    if (
-      (formData.titleEn || formData.contentEn || formData.excerptEn) &&
-      !confirm('Ganti terjemahan Inggris di editor dengan draf baru?')
-    )
-      return;
-    setTranslating(true);
-    setTranslationMessage('');
-    try {
-      const response = await axios.post(
-        `${process.env.NEXT_PUBLIC_API_URL}/articles/translate`,
-        {
-          title: formData.title,
-          content: formData.content,
-          excerpt: formData.excerpt,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
-          },
-          timeout: 70000,
-        },
-      );
-      setFormData((current) => ({
-        ...current,
-        titleEn: response.data.titleEn,
-        contentEn: response.data.contentEn,
-        excerptEn: response.data.excerptEn,
-      }));
-      setTranslationMessage(
-        'Draf terjemahan selesai. Silakan periksa/edit lalu klik Simpan Artikel.',
-      );
-    } catch (error: any) {
-      setTranslationMessage(
-        error.response?.data?.error ||
-          'Gagal menghubungi layanan terjemahan. Coba lagi.',
-      );
-    } finally {
-      setTranslating(false);
     }
   };
 
@@ -189,6 +165,10 @@ export default function EditArticle() {
       // If there's a new image, send as FormData
       if (imageFile) {
         const formDataToSend = new FormData();
+        formDataToSend.append('sourceVersion', sourceVersion);
+        formDataToSend.append('titleZh', formData.titleZh);
+        formDataToSend.append('contentZh', formData.contentZh);
+        formDataToSend.append('excerptZh', formData.excerptZh);
         formDataToSend.append('titleEn', formData.titleEn);
         formDataToSend.append('contentEn', formData.contentEn);
         formDataToSend.append('excerptEn', formData.excerptEn);
@@ -216,6 +196,7 @@ export default function EditArticle() {
           `${process.env.NEXT_PUBLIC_API_URL}/articles/${params.id}`,
           {
             ...formData,
+            sourceVersion,
             published: formData.published,
           },
           {
@@ -226,7 +207,8 @@ export default function EditArticle() {
         );
       }
 
-      removeTranslationDraft(String(params.id));
+      if (loadedDraftTarget)
+        removeTranslationDraft(String(params.id), loadedDraftTarget);
       alert('Artikel berhasil diupdate!');
       router.push('/admin/articles');
     } catch (error: any) {
@@ -485,46 +467,14 @@ export default function EditArticle() {
             </p>
           </div>
 
-          <fieldset className="space-y-4 border rounded-lg p-4">
-            <legend id="translation">Terjemahan English (opsional)</legend>
-            <button
-              type="button"
-              disabled={translating}
-              onClick={generateTranslation}
-              className="rounded bg-yellow-600 px-4 py-2 text-white disabled:opacity-50"
-            >
-              {translating
-                ? 'Menerjemahkan...'
-                : 'Buat Terjemahan Otomatis ID ? EN'}
-            </button>
-            <p role="status">{translationMessage}</p>
-            <p>Jika kosong, artikel menggunakan Bahasa Indonesia.</p>
-            <label className="block">
-              English title
-              <input
-                className="block w-full border p-2"
-                value={formData.titleEn}
-                onChange={(e) =>
-                  setFormData({ ...formData, titleEn: e.target.value })
-                }
-              />
-            </label>
-            <label className="block">
-              English summary
-              <textarea
-                className="block w-full border p-2"
-                value={formData.excerptEn}
-                onChange={(e) =>
-                  setFormData({ ...formData, excerptEn: e.target.value })
-                }
-              />
-            </label>
-            <label className="block">English content</label>
-            <RichTextEditor
-              value={formData.contentEn}
-              onChange={(contentEn) => setFormData({ ...formData, contentEn })}
-            />
-          </fieldset>
+          <ArticleTranslationEditor
+            value={formData}
+            onChange={(fields) =>
+              setFormData((current) => ({ ...current, ...fields }))
+            }
+            onBusyChange={setTranslating}
+            initialMessage={translationMessage}
+          />
           {/* Published Status */}
           <div className="flex items-center">
             <input

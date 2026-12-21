@@ -56,7 +56,9 @@ export default function KisahPasienSection({
             <LocalizedText value={'Testimoni Kesembuhan'} />
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            {language === 'en' ? (
+            {language === 'zh' ? (
+              <LocalizedText value={'Kisah-kisah Kesembuhan Pasien'} />
+            ) : language === 'en' ? (
               <>
                 Patient <span className="text-yellow-600">Recovery</span>{' '}
                 Stories
@@ -137,7 +139,7 @@ export default function KisahPasienSection({
 
                         {/* Testimonial Content */}
                         <blockquote className="mb-6 whitespace-pre-line break-words text-base italic leading-relaxed text-gray-700 [overflow-wrap:anywhere] md:text-lg">
-                          "<LocalizedText value={getFullExcerpt(article)} />"
+                          "{getFullExcerpt(article)}"
                         </blockquote>
 
                         {/* Patient Info */}
@@ -147,7 +149,7 @@ export default function KisahPasienSection({
                           </div>
                           <div>
                             <h4 className="font-bold text-gray-900 text-lg">
-                              <LocalizedText value={article.title} />
+                              {article.title}
                             </h4>
                             <p className="text-yellow-600 font-medium text-sm">
                               <LocalizedText

@@ -61,10 +61,21 @@ export function formatArticleDate(
   return new Intl.DateTimeFormat(locale, options).format(new Date(dateString));
 }
 
-export function getReadingTime(content?: string | null) {
-  const words = stripHtml(content ?? '')
-    .split(/\s+/)
-    .filter(Boolean).length;
+export function getReadingTime(
+  content?: string | null,
+  language: string = 'id',
+) {
+  const text = stripHtml(content ?? '');
+  // Estimate CJK reading by characters, with a separate word count for Latin text.
+  if (language.startsWith('zh')) {
+    const characters = text.match(/[\p{Script=Han}]/gu)?.length ?? 0;
+    const otherWords = text
+      .replace(/[\p{Script=Han}]/gu, ' ')
+      .split(/\s+/)
+      .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+    return Math.max(1, Math.ceil(characters / 400 + otherWords / 220));
+  }
+  const words = text.split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 220));
 }
 
