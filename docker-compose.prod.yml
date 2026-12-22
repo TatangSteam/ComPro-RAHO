@@ -16,15 +16,12 @@ services:
     environment:
       LT_LOAD_ONLY: en,id,zh
       LT_DISABLE_WEB_UI: 'true'
-<<<<<<< HEAD
       LT_THREADS: '1'
       ORT_INTRA_OP_NUM_THREADS: '1'
       ORT_INTER_OP_NUM_THREADS: '1'
       ARGOS_INTRA_THREADS: '1'
       ARGOS_INTER_THREADS: '1'
-=======
       LT_UPDATE_MODELS: 'true'
->>>>>>> 48ecd1cb0cacc544c4e5ba9887016fbe0ca8fbcf
     volumes:
       - translation_models:/home/libretranslate/.local:rw
     healthcheck:
