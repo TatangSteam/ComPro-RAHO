@@ -49,6 +49,9 @@ function load(file) {
 const Hero = load(
   path.join(root, 'components/home/WelcomeHeroSection.tsx'),
 ).default;
+const ProgramJourney = load(
+  path.join(root, 'components/home/ProgramJourneySection.tsx'),
+).default;
 const { LanguageContext } = load(
   path.join(root, 'components/LanguageProvider.tsx'),
 );
@@ -56,6 +59,13 @@ const asset = '/assets/Hero/wellness-consultation.webp';
 const bytes = fs.readFileSync(path.resolve(__dirname, '../public' + asset));
 assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
 assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
+const journeyAssets = ['consultation', 'assessment', 'personal-program', 'follow-up']
+  .map(name => `/assets/program-journey/${name}.webp`);
+for (const imagePath of journeyAssets) {
+  const data = fs.readFileSync(path.resolve(__dirname, '../public' + imagePath));
+  assert.equal(data.subarray(0, 4).toString(), 'RIFF', imagePath);
+  assert.equal(data.subarray(8, 12).toString(), 'WEBP', imagePath);
+}
 
 for (const language of ['id', 'en', 'zh']) {
   const html = renderToStaticMarkup(
@@ -75,7 +85,27 @@ for (const language of ['id', 'en', 'zh']) {
   assert.doesNotMatch(html, /\/_next\/image\?/);
   assert.match(img.getAttribute('style'), /position:absolute/);
   dom.window.close();
+
+  const journeyHtml = renderToStaticMarkup(
+    React.createElement(
+      LanguageContext.Provider,
+      { value: { language, setLanguage() {} } },
+      React.createElement(ProgramJourney),
+    ),
+  );
+  const journeyDom = new JSDOM(journeyHtml);
+  const images = [...journeyDom.window.document.querySelectorAll('#perjalanan-program img')];
+  assert.equal(images.length, 4, language);
+  images.forEach((image, index) => {
+    assert.equal(image.getAttribute('src'), journeyAssets[index], language);
+    assert.equal(image.getAttribute('srcset'), null, language);
+    assert.ok(image.getAttribute('alt')?.trim(), 'Keep the translated illustration description.');
+    if (language === 'zh') assert.match(image.getAttribute('alt'), /\p{Script=Han}/u);
+    assert.match(image.getAttribute('style'), /position:absolute/);
+  });
+  assert.doesNotMatch(journeyHtml, /\/_next\/image\?/);
+  journeyDom.window.close();
 }
 console.log(
-  'PASS real Next Image in ID/EN/ZH uses the bundled WebP directly, keeps priority/fill, and exposes no decorative alt text',
+  'PASS real Next Image in ID/EN/ZH: hero and all four journey cards use bundled WebP directly, preserve fill and keep the correct translated/decorative alt attributes',
 );

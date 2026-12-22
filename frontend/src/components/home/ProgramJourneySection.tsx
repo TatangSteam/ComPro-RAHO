@@ -70,6 +70,7 @@ export default function ProgramJourneySection() {
                     src={step.image}
                     alt={translateLabel(step.alt ?? '')}
                     fill
+                    unoptimized
                     sizes="(min-width: 1280px) 280px, (min-width: 1024px) 23vw, (min-width: 640px) 45vw, 90vw"
                     className="object-cover"
                   />

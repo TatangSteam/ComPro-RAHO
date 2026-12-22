@@ -6,6 +6,8 @@ const origin =
   process.env.HERO_CHECK_ORIGIN ||
   `http://127.0.0.1:${process.env.PORT || 3000}`;
 const asset = '/assets/Hero/wellness-consultation.webp';
+const journeyAssets = ['consultation', 'assessment', 'personal-program', 'follow-up']
+  .map(name => `/assets/program-journey/${name}.webp`);
 
 async function waitForHomepage() {
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -24,7 +26,7 @@ async function waitForHomepage() {
 }
 
 async function main() {
-  console.log('Checking deployed homepage and hero asset...');
+  console.log('Checking deployed homepage, hero and program journey images...');
   const html = await waitForHomepage();
   const image = (html.match(/<img\b[^>]*>/g) || []).find((tag) =>
     tag.includes('wellness-consultation.webp'),
@@ -45,41 +47,57 @@ async function main() {
     /\balt=""/,
     'Decorative hero must not expose fallback text.',
   );
-  const response = await fetch(new URL(asset, origin), {
+  const journey = html.match(/<section\b[^>]*id="perjalanan-program"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(journey, 'Program journey section is missing from the deployed homepage.');
+  const journeyImages = journey.match(/<img\b[^>]*>/g) || [];
+  assert.equal(journeyImages.length, 4, 'All four program journey images must be rendered.');
+  for (const imagePath of journeyAssets) {
+    const image = journeyImages.find(tag => tag.includes(path.basename(imagePath)));
+    assert.ok(image, `Journey image is missing: ${imagePath}`);
+    assert.ok(image.includes(`src="${imagePath}"`), `Journey image must use its direct static URL: ${imagePath}`);
+    assert.doesNotMatch(image, /\/_next\/image\?|\bsrcset=/i, imagePath);
+    assert.match(image, /\balt="[^"]+"/, `Journey image must keep its accessible description: ${imagePath}`);
+  }
+  await Promise.all([asset, ...journeyAssets].map(checkAsset));
+  console.log('PASS deployed hero and all four program journey images: direct WebP URLs and exact bundled bytes.');
+}
+
+async function checkAsset(imagePath) {
+  const response = await fetch(new URL(imagePath, origin), {
     signal: AbortSignal.timeout(10000),
   });
   assert.equal(
     response.status,
     200,
-    'Deployed hero asset did not return HTTP 200.',
+    `Deployed image did not return HTTP 200: ${imagePath}`,
   );
   assert.match(
     response.headers.get('content-type') || '',
     /^image\/webp\b/,
-    'Hero response is not a WebP image.',
+    `Response is not a WebP image: ${imagePath}`,
   );
   const bytes = Buffer.from(await response.arrayBuffer());
-  const bundled = fs.readFileSync(path.resolve(__dirname, '../public' + asset));
+  const bundled = fs.readFileSync(path.resolve(__dirname, '../public' + imagePath));
   assert.equal(
     bytes.subarray(0, 4).toString(),
     'RIFF',
-    'Hero has an invalid WebP header.',
+    `Invalid WebP header: ${imagePath}`,
   );
   assert.equal(
     bytes.subarray(8, 12).toString(),
     'WEBP',
-    'Hero has an invalid WebP signature.',
+    `Invalid WebP signature: ${imagePath}`,
   );
   assert.ok(
     bytes.equals(bundled),
-    'Served hero does not match the image bundled in this deployment.',
+    `Served image does not match the image bundled in this deployment: ${imagePath}`,
   );
   console.log(
-    `PASS deployed hero: direct WebP responds HTTP 200 (${bytes.length} bytes), with no fallback caption.`,
+    `PASS ${imagePath}: HTTP 200 (${bytes.length} bytes)`,
   );
 }
 
 main().catch((error) => {
-  console.error('Hero deployment check failed:', error.message);
+  console.error('Homepage image deployment check failed:', error.message);
   process.exitCode = 1;
 });

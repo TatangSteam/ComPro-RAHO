@@ -131,9 +131,9 @@ Review the import report on the target server. If its source differs from the lo
 
 The browser language preference does not create separate locale URLs. Server metadata, canonical URLs and sitemap continue to use the current route strategy. Separate Mandarin indexing and server-rendered share previews require a further SEO routing change. Article JSON-LD records the language of the selected article content.
 
-## Hero image deployment checks
+## Homepage image deployment checks
 
-The hero uses the bundled, already-compressed WebP directly. It is decorative and has an empty alt attribute, so a failed image does not expose the old description as visible fallback text. The Docker build runs `npm run check:hero-image` with the real Next Image component for ID/EN/ZH. After the frontend is deployed, CI runs `scripts/check-deployed-hero.cjs` inside the frontend container to verify the rendered URL, empty alt attribute, HTTP 200, WebP content type and exact bundled image bytes. A failed check fails the deployment job. This image fix requires a frontend deployment and no database migration.
+The hero and four program journey cards use the bundled, already-compressed WebP files directly through Next Image's `unoptimized` option. They do not depend on the runtime `/_next/image` optimizer. The decorative hero has an empty alt attribute; journey illustrations retain their translated descriptions. The Docker build runs `npm run check:hero-image` with the real Next Image component for ID/EN/ZH and verifies all five static paths, image files and fill behavior. After deployment, CI runs `scripts/check-deployed-hero.cjs` inside the frontend container to verify the rendered URLs and alt attributes, HTTP 200, WebP content types and exact bundled bytes for all five images. A failed check fails the deployment job. These fixes require a frontend deployment and no database migration.
 
 ## Verification
 
