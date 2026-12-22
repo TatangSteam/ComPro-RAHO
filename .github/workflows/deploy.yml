@@ -7,12 +7,14 @@ on:
     paths:
       - '.github/workflows/deploy.yml'
       - 'docker-compose.prod.yml'
+      - 'translation/**'
       - 'backend/Dockerfile'
       - 'backend/entrypoint.sh'
       - 'backend/package.json'
       - 'backend/package-lock.json'
       - 'backend/prisma/**'
       - 'backend/src/**'
+      - 'backend/scripts/**'
       - 'backend/tsconfig*.json'
       - 'frontend/Dockerfile'
       - 'frontend/entrypoint.sh'
@@ -126,10 +128,12 @@ jobs:
           trap 'flock -u 9 || true' EXIT
 
           docker system prune -a -f
-          if ! docker compose -f docker-compose.prod.yml build --pull backend frontend; then
+          if ! docker compose -f docker-compose.prod.yml build --pull backend frontend translation; then
             echo "Primary Docker Compose build failed, retrying with --no-cache..."
-            docker compose -f docker-compose.prod.yml build --pull --no-cache backend frontend
+            docker compose -f docker-compose.prod.yml build --pull --no-cache backend frontend translation
           fi
           docker compose -f docker-compose.prod.yml run --rm migrate
+          docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 600 translation
+          docker compose -f docker-compose.prod.yml exec -T translation ./venv/bin/python scripts/check-raho-translation.py
           docker compose -f docker-compose.prod.yml up -d backend frontend
           docker compose -f docker-compose.prod.yml exec -T frontend node scripts/check-deployed-hero.cjs

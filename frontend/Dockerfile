@@ -15,6 +15,7 @@ RUN npm ci
 COPY . .
 RUN mkdir -p public
 RUN npm run check:hero-image
+RUN npm run check:excel-import
 RUN npm run build
 
 FROM node:20-alpine AS runner

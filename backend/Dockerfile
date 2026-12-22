@@ -7,6 +7,7 @@ RUN npm ci
 COPY prisma ./prisma
 COPY . .
 RUN npx prisma generate
+RUN npm run check:excel-import
 RUN npm run build
 
 FROM node:20-alpine AS runner

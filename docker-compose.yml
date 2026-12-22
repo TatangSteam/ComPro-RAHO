@@ -1,12 +1,21 @@
 services:
-  # Start locally with: docker compose --profile translation up -d translation
+  # Start locally with: docker compose --profile translation up -d --build translation
   translation:
-    image: ${TRANSLATION_IMAGE:-libretranslate/libretranslate:latest}
+    build:
+      context: ./translation
+      args:
+        TRANSLATION_BASE_IMAGE: ${TRANSLATION_IMAGE:-libretranslate/libretranslate@sha256:21202863c71d6d0bd56c78a70e76503794e9c6faafd19f8e177ab520d5c21ec7}
+    image: raho-compro-translation:1.10.0
     profiles: ['translation']
     restart: unless-stopped
     environment:
       LT_LOAD_ONLY: en,id,zh
       LT_DISABLE_WEB_UI: 'true'
+      LT_THREADS: '1'
+      ORT_INTRA_OP_NUM_THREADS: '1'
+      ORT_INTER_OP_NUM_THREADS: '1'
+      ARGOS_INTRA_THREADS: '1'
+      ARGOS_INTER_THREADS: '1'
     ports:
       - '127.0.0.1:5100:5000'
     volumes:

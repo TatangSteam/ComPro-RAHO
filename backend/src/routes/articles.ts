@@ -4,8 +4,11 @@ import { generateArticleTranslation } from '../controllers/translationController
 import express from 'express';
 import { upload } from '../middleware/upload';
 import * as articleController from '../controllers/articleController';
+import { previewArticleExcelImport } from '../controllers/articleExcelImportController';
+import { uploadArticleExcel } from '../middleware/articleExcelUpload';
 
 const router = express.Router();
+router.post('/translation-import/preview', authenticate, uploadArticleExcel, previewArticleExcelImport);
 
 router.post('/translate', authenticate, generateArticleTranslation);
 router.patch('/:id/translation', authenticate, saveArticleTranslation);

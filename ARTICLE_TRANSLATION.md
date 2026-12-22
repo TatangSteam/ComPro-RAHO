@@ -23,11 +23,24 @@ The article selector is shared by detail pages, cards, related articles, home ca
 Start Docker Desktop, then run from the repository root:
 
 ~~~sh
-docker compose --profile translation up -d translation
+docker compose --profile translation up -d --build --wait --wait-timeout 600 translation
 docker compose --profile translation ps translation
+docker compose --profile translation exec -T translation ./venv/bin/python scripts/check-raho-translation.py
 ~~~
 
 The included service loads id/en/zh models and stores them in its persistent volume. Model installation takes time on the first run. Health checks verify that /languages advertises Indonesian with English and Chinese targets; a running container alone does not establish readiness. Depending on the engine version, the Chinese target may be advertised as zh or zh-Hans.
+
+The translation image is built from `translation/Dockerfile`, based on a tested LibreTranslate 1.10.0 image pinned by digest. It pins ONNX Runtime 1.32.0, which supports `ORT_INTRA_OP_NUM_THREADS` and `ORT_INTER_OP_NUM_THREADS`; both are explicitly set to 1 so MiniSBD does not create a host-sized pool or pin threads to CPUs outside a container's permitted CPU set. `ARGOS_INTRA_THREADS` / `ARGOS_INTER_THREADS` also bound CTranslate2, and `LT_THREADS=1` runs one HTTP worker. These are separate thread pools; setting only the Argos or OpenMP variables does not fix stock MiniSBD. The image pins chardet 5.2.0 to satisfy the bundled Requests compatibility check. `TRANSLATION_IMAGE`, if set, selects the upstream build base; the resulting service image is `raho-compro-translation:1.10.0`.
+
+For `pthread_setaffinity_np ... Invalid argument` or the Requests dependency warning on an existing production server, rebuild and recreate only the translation service:
+
+~~~sh
+docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 600 translation
+docker compose -f docker-compose.prod.yml exec -T translation ./venv/bin/python scripts/check-raho-translation.py
+docker compose -f docker-compose.prod.yml logs --since 5m --tail 150 translation
+~~~
+
+The check performs actual ID-to-EN and ID-to-ZH translations, including article HTML. CI builds/deploys the translation image and runs this check before updating the web/API applications. Language-model volumes are reused; this fix does not require a database migration.
 
 For an npm backend, configure backend/.env and restart the backend:
 
@@ -64,6 +77,20 @@ PATCH /api/articles/:id/translation only updates fields of the requested languag
 
 The rich-text editor has a separate recovery boundary and editable HTML fallback. Indonesian, English and Mandarin editors retain independent values. Generating a translation never changes publication status.
 
+## Upload article translations from Excel
+
+After deploying both applications, open Admin > Articles > **Upload Terjemahan Artikel dari Excel**. Select Mandarin or English, upload the `.xlsx`, choose **Lihat Pratinjau**, inspect the titles, summaries and expanded bodies, then choose **Terapkan Impor**. Import each language separately using the same workbook. Existing target translations can be replaced; the preview states how many. Import does not require the translation engine.
+
+The prepared workbook is `outputs/article-translations-20261222/RAHO_Article_Translations_ID_EN_ZH.xlsx`. It contains the 18 published articles retrieved from the production API on 22 December 2026, with complete English and Simplified Chinese titles, summaries and bodies translated from the Indonesian source. Terminology follows the supplied website workbook where applicable. The original website workbook contains UI copy rather than complete articles. Machine drafts were corrected for terminology, headings, names and selected passages; review the language before publishing. Medical claims and testimonials remain the source authors' content.
+
+Use **Review** to read the text. Make corrections in **Articles**, because that is the only sheet the importer reads. Keep its first-row headers. Each row matches an existing article by `slug`; the importer does not create new articles. The selected language requires `titleEn`, `excerptEn`, `contentEn` or `titleZh`, `excerptZh`, `contentZh`. The body columns contain HTML. The supplied file also carries `sourceVersion`, exact `titleId` / `excerptId` / `contentId` source fields, and a source URL. Keep the source fields intact when editing translations.
+
+Uploads are limited to 8 MB, 500 article rows and 32 columns. Duplicate slugs, missing fields, formula cells, invalid archives, unknown articles and conflicting Indonesian source versions block import. `sourceVersion` accepts ISO text or an Excel date. When a version changes but all three Indonesian source fields still match, the preview can use the current version, allowing English and Mandarin to be imported consecutively. Source comparison normalizes CR/CRLF to LF because Excel XML normalizes line endings. Applying uses the existing authenticated translation-only endpoint and rejects changes made after preview. Repeated uploads with identical translations produce no writes.
+
+`POST /api/articles/translation-import/preview` accepts authenticated multipart fields `target` and `file` and never writes to the database. Saving runs sequentially for the selected language, supports cancellation and refreshes the article list. Saved rows remain saved if a later row fails or the process is stopped. Reload the preview before retrying. Publication status, Indonesian text, images and other language fields are preserved.
+
+This feature needs a backend and frontend deployment, with no additional database migration. Both Docker builds run `npm run check:excel-import`. The workbook was checked against the actual server parser for all 18 slugs, exact source snapshots, versions and EN/ZH content. HTTP upload checks and component checks cover preview, selected-language saves, overwrite notices, invalid rows, concurrent changes and cancellation. Preparing and previewing the workbook did not change production article data.
+
 ## Reviewed translations for the initial 16 local articles
 
 backend/prisma/data/reviewed-article-translations.json contains complete EN/ZH titles, summaries and bodies for the 16 articles present in the configured local database on 21 December 2026. Translations were checked against the supplied Indonesian source for meaning, paragraph/list coverage, names and numbers. Medical statements and testimonials remain source content; this is a language review.
@@ -85,8 +112,9 @@ Local result: 16/16 articles complete in EN and 16/16 complete in ZH. The source
 Back up the deployment database. Build both API and web images, apply the additive migrations, and deploy both applications:
 
 ~~~sh
-docker compose -f docker-compose.prod.yml build backend frontend
-docker compose -f docker-compose.prod.yml up -d translation
+docker compose -f docker-compose.prod.yml build backend frontend translation
+docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 600 translation
+docker compose -f docker-compose.prod.yml exec -T translation ./venv/bin/python scripts/check-raho-translation.py
 docker compose -f docker-compose.prod.yml run --rm migrate
 docker compose -f docker-compose.prod.yml up -d --force-recreate backend frontend
 ~~~
@@ -116,12 +144,14 @@ npm run check:language
 npm run check:translations
 npm run check:translation-editor
 npm run check:editor
+npm run check:excel-import
 npx tsc --noEmit
 npm run build
 
 # backend
 npm run check:translation-generate
 npm run check:translation-save
+npm run check:excel-import
 npm run build
 npm run translations:status
 ~~~

@@ -24,6 +24,7 @@ import {
 } from '@/lib/translationDrafts';
 import AuthImage from '@/components/Shared/AuthImage';
 import { useRequireAuth } from '@/hooks/useAuth';
+import ArticleExcelImport from '@/components/admin/ArticleExcelImport';
 
 export default function AdminArticles() {
   const router = useRouter();
@@ -39,6 +40,8 @@ export default function AdminArticles() {
   const [filter, setFilter] = useState<string>('all');
   const [drafts, setDrafts] = useState<Record<string, TranslationDraft>>({});
   const [translationBusy, setTranslationBusy] = useState(false);
+  const [excelBusy, setExcelBusy] = useState(false);
+  const actionsBusy = translationBusy || excelBusy;
   const [progress, setProgress] = useState<QueueProgress | null>(null);
   const [translationErrors, setTranslationErrors] = useState<
     { id: string; title: string; message: string }[]
@@ -49,7 +52,7 @@ export default function AdminArticles() {
   useEffect(() => () => translationController.current?.abort(), []);
 
   const saveDraftsToArticles = async (targets: Article[]) => {
-    if (translationController.current || targets.length === 0) return;
+    if (excelBusy || translationController.current || targets.length === 0) return;
     const controller = new AbortController();
     translationController.current = controller;
     setTranslationBusy(true);
@@ -126,7 +129,7 @@ export default function AdminArticles() {
   };
 
   const translateArticles = async (targets: Article[], openEditor = false) => {
-    if (translationController.current || targets.length === 0) return;
+    if (excelBusy || translationController.current || targets.length === 0) return;
     const controller = new AbortController();
     translationController.current = controller;
     setTranslationBusy(true);
@@ -235,7 +238,7 @@ export default function AdminArticles() {
   };
 
   const handleDelete = async (id: string) => {
-    if (translationBusy) return;
+    if (actionsBusy) return;
     if (!confirm('Apakah Anda yakin ingin menghapus artikel ini?')) return;
 
     try {
@@ -330,6 +333,7 @@ export default function AdminArticles() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <ArticleExcelImport disabled={translationBusy} onBusyChange={setExcelBusy} onImported={fetchArticles} />
         <section
           className="mb-6 rounded-xl border border-yellow-200 bg-white p-5 shadow-sm"
           aria-label="Terjemahan artikel"
@@ -339,7 +343,7 @@ export default function AdminArticles() {
             <select
               className="ml-3 rounded border p-2"
               value={target}
-              disabled={translationBusy}
+              disabled={actionsBusy}
               onChange={(e) => {
                 setTarget(e.target.value as TranslationTarget);
                 setDrafts({});
@@ -381,7 +385,7 @@ export default function AdminArticles() {
             <button
               type="button"
               disabled={
-                translationBusy ||
+                actionsBusy ||
                 pendingTranslations(articles, drafts, target).length === 0
               }
               onClick={() =>
@@ -399,7 +403,7 @@ export default function AdminArticles() {
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={translationBusy || Object.keys(drafts).length === 0}
+              disabled={actionsBusy || Object.keys(drafts).length === 0}
               onClick={() =>
                 saveDraftsToArticles(
                   articles.filter((article) => Boolean(drafts[article.id])),
@@ -651,7 +655,7 @@ export default function AdminArticles() {
                         !drafts[article.id] && (
                           <button
                             type="button"
-                            disabled={translationBusy}
+                            disabled={actionsBusy}
                             onClick={() => translateArticles([article], true)}
                             className="mr-4 rounded-lg bg-yellow-50 px-3 py-2 text-yellow-800 hover:bg-yellow-100 disabled:opacity-50"
                           >
@@ -659,7 +663,7 @@ export default function AdminArticles() {
                           </button>
                         )}
                       <button
-                        disabled={translationBusy}
+                        disabled={actionsBusy}
                         onClick={() => handleDelete(article.id)}
                         className="text-red-600 hover:text-red-900"
                       >
