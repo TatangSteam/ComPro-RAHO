@@ -14,6 +14,7 @@ RUN npm ci
 
 COPY . .
 RUN mkdir -p public
+RUN npm run check:hero-image
 RUN npm run build
 
 FROM node:20-alpine AS runner
@@ -25,6 +26,7 @@ RUN npm ci --omit=dev
 
 COPY --from=builder /usr/src/web/.next ./.next
 COPY --from=builder /usr/src/web/public ./public
+COPY --from=builder /usr/src/web/scripts/check-deployed-hero.cjs ./scripts/check-deployed-hero.cjs
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

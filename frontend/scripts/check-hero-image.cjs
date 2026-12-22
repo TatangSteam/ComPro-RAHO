@@ -1,0 +1,81 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ts = require('typescript');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const { JSDOM } = require('jsdom');
+const root = path.resolve(__dirname, '../src');
+const cache = new Map();
+
+// Render the real Next Image component: a plain <img> mock cannot catch a
+// regression in the URL/srcset selected by Next's production image loader.
+function load(file) {
+  if (!path.extname(file))
+    file = ['.ts', '.tsx', '.json']
+      .map((ext) => file + ext)
+      .find(fs.existsSync);
+  if (file.endsWith('.json'))
+    return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  if (cache.has(file)) return cache.get(file).exports;
+  const mod = new Module(file, module);
+  mod.filename = file;
+  mod.paths = Module._nodeModulePaths(path.dirname(file));
+  cache.set(file, mod);
+  const original = mod.require.bind(mod);
+  mod.require = (name) =>
+    name === 'next/navigation'
+      ? { usePathname: () => '/' }
+      : name.startsWith('@/')
+        ? load(path.join(root, name.slice(2)))
+        : name.startsWith('.')
+          ? load(path.resolve(path.dirname(file), name))
+          : original(name);
+  mod._compile(
+    ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    }).outputText,
+    file,
+  );
+  return mod.exports;
+}
+
+const Hero = load(
+  path.join(root, 'components/home/WelcomeHeroSection.tsx'),
+).default;
+const { LanguageContext } = load(
+  path.join(root, 'components/LanguageProvider.tsx'),
+);
+const asset = '/assets/Hero/wellness-consultation.webp';
+const bytes = fs.readFileSync(path.resolve(__dirname, '../public' + asset));
+assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
+assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
+
+for (const language of ['id', 'en', 'zh']) {
+  const html = renderToStaticMarkup(
+    React.createElement(
+      LanguageContext.Provider,
+      { value: { language, setLanguage() {} } },
+      React.createElement(Hero),
+    ),
+  );
+  const dom = new JSDOM(html);
+  const img = dom.window.document.querySelector('img');
+  assert.equal(img.getAttribute('src'), asset, language);
+  assert.equal(img.getAttribute('srcset'), null, language);
+  assert.equal(img.getAttribute('fetchpriority'), 'high', language);
+  assert.equal(img.getAttribute('alt'), '', language);
+  assert.equal(img.getAttribute('aria-hidden'), 'true', language);
+  assert.doesNotMatch(html, /\/_next\/image\?/);
+  assert.match(img.getAttribute('style'), /position:absolute/);
+  dom.window.close();
+}
+console.log(
+  'PASS real Next Image in ID/EN/ZH uses the bundled WebP directly, keeps priority/fill, and exposes no decorative alt text',
+);

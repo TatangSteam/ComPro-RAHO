@@ -19,6 +19,7 @@ on:
       - 'frontend/package.json'
       - 'frontend/package-lock.json'
       - 'frontend/public/**'
+      - 'frontend/scripts/**'
       - 'frontend/src/**'
       - 'frontend/next.config.*'
       - 'frontend/postcss.config.*'
@@ -131,3 +132,4 @@ jobs:
           fi
           docker compose -f docker-compose.prod.yml run --rm migrate
           docker compose -f docker-compose.prod.yml up -d backend frontend
+          docker compose -f docker-compose.prod.yml exec -T frontend node scripts/check-deployed-hero.cjs

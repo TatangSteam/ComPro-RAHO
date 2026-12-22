@@ -6,7 +6,7 @@ import { ArrowDown, ArrowRight } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 
 export default function WelcomeHeroSection() {
-  const { t: translateLabel, language } = useLanguage();
+  const { language } = useLanguage();
   const exploreNanoBubble = (event: React.MouseEvent<HTMLAnchorElement>) => {
     const section = document.getElementById('nano-bubble');
     if (!section) return;
@@ -102,11 +102,13 @@ export default function WelcomeHeroSection() {
       <div className="relative aspect-[4/3] w-full sm:aspect-[3/2] lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:w-[66%]">
         <Image
           src="/assets/Hero/wellness-consultation.webp"
-          alt={translateLabel(
-            'Ilustrasi dokter berdiskusi dengan pasien dalam konsultasi kesehatan personal',
-          )}
+          alt=""
+          aria-hidden="true"
           fill
           priority
+          // This bundled WebP is already compressed. Keep the preload and image
+          // on the same static URL instead of the deployment's image optimizer.
+          unoptimized
           sizes="(min-width: 1024px) 66vw, 100vw"
           className="object-cover object-center"
         />
