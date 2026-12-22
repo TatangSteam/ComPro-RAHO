@@ -14,6 +14,7 @@
     "check:translation-save": "node scripts/check-translation-save.cjs",
     "check:translation-generate": "node scripts/check-translation-generate.cjs",
     "check:excel-import": "node scripts/check-excel-import.cjs",
+    "check:article-list": "node scripts/check-article-list.cjs",
     "translations:status": "node scripts/translation-status.cjs",
     "translations:apply-reviewed": "node scripts/apply-reviewed-article-translations.cjs"
   },

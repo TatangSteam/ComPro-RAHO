@@ -97,11 +97,11 @@ export default function HeroSection2() {
         background: 'transparent',
       }}
     >
-      {/* SVG Background */}
+      {/* Keep the cream background without downloading the embedded 12 MB raster. */}
       <div
         className="pointer-events-none absolute inset-0 z-0"
         style={{
-          backgroundImage: 'url(/assets/Hero/Section2,3,LokasiKmiBg.svg)',
+          backgroundImage: 'linear-gradient(120deg, #FFFFFF 55%, #FBF2DC)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
@@ -226,7 +226,6 @@ export default function HeroSection2() {
                 data-lightbox-src="/assets/LOGORAHO.png"
                 data-lightbox-title="Raho Club Premier"
                 className="object-contain w-full h-auto cursor-zoom-in opacity-100"
-                priority
               />
             </div>
           </div>

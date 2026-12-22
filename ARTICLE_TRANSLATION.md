@@ -137,6 +137,16 @@ The hero and four program journey cards use the bundled, already-compressed WebP
 
 ## Verification
 
+### Homepage loading
+
+The old Nano Bubble/program backgrounds were two SVGs of approximately 12.5 MB each, containing embedded PNG textures. The homepage now uses cream CSS gradients instead of requesting those files. It renders immediately without the full-screen image preloader. The Nano Bubble video has no source or preload request until its section enters the homepage scroll viewport, and pauses when it leaves. Below-fold logos no longer have priority, and the collaboration background is a lazy image instead of an eagerly fetched CSS background.
+
+The homepage requests `GET /api/articles?category=kisah-pasien&published=true&limit=6` instead of downloading every article and all its translations. The endpoint accepts optional category/publication filters and a limit of 1–50; requests without filters retain the existing complete listing for admin and article pages. No schema migration is needed. Deploy both backend and frontend for the payload reduction.
+
+Sharp is a production dependency for native optimization of remaining images such as logos. Both the frontend builder and Alpine runner verify that its native binary loads; the deployment check also decodes a real optimized logo response. This avoids silently falling back to Next 14's Squoosh path when Sharp is missing. See [Next.js production image guidance](https://nextjs.org/docs/messages/sharp-missing-in-production).
+
+Browser checks reproduced four incomplete journey images after more than 20 seconds on the production homepage. The revised production build was checked in isolated headless Chrome sessions at desktop and mobile widths: all four images decoded, no old SVGs or initial video request occurred, and the video played after scrolling into view and paused after scrolling away. These are local build results, not a production latency guarantee. `npm run check:hero-image` and the deployment image check reject the old background/video loading behavior. Backend Docker builds run `npm run check:article-list` for listing compatibility and filter validation.
+
 ~~~sh
 # frontend
 npm run check:i18n
@@ -145,6 +155,7 @@ npm run check:translations
 npm run check:translation-editor
 npm run check:editor
 npm run check:excel-import
+npm run check:hero-image
 npx tsc --noEmit
 npm run build
 
@@ -152,12 +163,13 @@ npm run build
 npm run check:translation-generate
 npm run check:translation-save
 npm run check:excel-import
+npm run check:article-list
 npm run build
 npm run translations:status
 ~~~
 
 Regression checks cover exact Excel mappings, all dictionary keys, all article surfaces, CJK reading estimates, language persistence/reload/tab synchronisation, admin language isolation, three independent editors and their fallback, partial-translation preservation, legacy drafts, safe rebasing, conflicts, cancellation and service errors. Local HTTP checks also exercised real ID-to-ZH generation, HTML preservation, authentication, stale-save rejection and article reads.
 
-Interactive visual review could not run in this session because the Computer Use native pipe was unavailable. Automated component checks and HTTP/build checks passed; desktop/mobile appearance should still receive a visual check before public deployment.
+Interactive desktop automation was unavailable. The revised homepage was visually checked in isolated headless Chrome sessions at desktop and mobile widths, alongside component, HTTP and build checks.
 
 References: [LibreTranslate models](https://docs.libretranslate.com/guides/supported_languages/), [language capability API](https://docs.libretranslate.com/api/operations/languages/), [translation API](https://docs.libretranslate.com/api/operations/translate/).

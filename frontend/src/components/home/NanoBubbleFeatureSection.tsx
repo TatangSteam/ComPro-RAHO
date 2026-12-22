@@ -1,15 +1,37 @@
 'use client';
 import { LocalizedText, useLanguage } from '@/components/LanguageProvider';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export default function NanoBubbleFeatureSection() {
   const { t: translateLabel } = useLanguage();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoRequested, setVideoRequested] = useState(false);
+  const [videoVisible, setVideoVisible] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    if (!('IntersectionObserver' in window)) {
+      setVideoRequested(true);
+      setVideoVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      setVideoVisible(entry.isIntersecting);
+      if (entry.isIntersecting) setVideoRequested(true);
+    }, {root: video.closest('.home-scroll-snap'), threshold: 0.05});
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!videoRequested || !videoVisible) {
+      video.pause();
+      return;
+    }
 
     let animationFrameId = 0;
     let previousTimestamp = 0;
@@ -40,12 +62,16 @@ export default function NanoBubbleFeatureSection() {
     };
 
     video.addEventListener('ended', handleEnded);
+    void video.play().catch(() => {
+      // The user can still scroll normally if autoplay is unavailable.
+    });
 
     return () => {
       video.removeEventListener('ended', handleEnded);
+      video.pause();
       window.cancelAnimationFrame(animationFrameId);
     };
-  }, []);
+  }, [videoRequested, videoVisible]);
 
   const features = [
     {
@@ -174,11 +200,11 @@ export default function NanoBubbleFeatureSection() {
       className="rising-bubble-field relative isolate flex min-h-[calc(100dvh-5rem)] scroll-mt-0 items-center overflow-hidden text-[#17120a]"
       style={{ background: 'transparent' }}
     >
-      {/* SVG Background */}
+      {/* Native gradients avoid the old SVG's 12 MB embedded raster. */}
       <div
         className="pointer-events-none absolute inset-0 z-0"
         style={{
-          backgroundImage: 'url(/assets/Hero/Section1BG.svg)',
+          backgroundImage: 'linear-gradient(180deg, rgba(254,254,254,0.7), rgba(255,255,255,0.7) 30%), linear-gradient(180deg, #FBF2DC, #FFFFFF)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
@@ -233,16 +259,15 @@ export default function NanoBubbleFeatureSection() {
           <div className="relative overflow-hidden h-72 w-96 sm:h-96 sm:w-[32rem] lg:h-[32rem] lg:w-[42rem]">
             <video
               ref={videoRef}
-              autoPlay
               muted
               playsInline
-              preload="auto"
+              preload={videoRequested ? 'metadata' : 'none'}
               disablePictureInPicture
               aria-label={translateLabel('Visualisasi Nano Bubble')}
               className="h-[133.33%] w-full object-cover"
               style={{ marginTop: '-15%', background: 'transparent' }}
             >
-              <source src="/assets/GIFNANOBUBBLE.mp4" type="video/mp4" />
+              {videoRequested && <source src="/assets/GIFNANOBUBBLE.mp4" type="video/mp4" />}
             </video>
           </div>
         </div>

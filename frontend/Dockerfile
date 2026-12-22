@@ -24,6 +24,7 @@ ENV NODE_ENV=production
 
 COPY --from=builder /usr/src/web/package*.json ./
 RUN npm ci --omit=dev
+RUN node -e "require('sharp')"
 
 COPY --from=builder /usr/src/web/.next ./.next
 COPY --from=builder /usr/src/web/public ./public

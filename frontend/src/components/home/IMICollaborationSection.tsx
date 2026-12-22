@@ -80,13 +80,15 @@ export default function IMICollaborationSection() {
     <section className="relative overflow-hidden">
       <div
         className="relative flex min-h-[435px] shrink-0 items-center py-12 md:py-14"
-        style={{
-          backgroundImage: 'url("/assets/FOOTER1.png")',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
-          backgroundSize: 'cover',
-        }}
       >
+        <Image
+          src="/assets/FOOTER1.png"
+          alt=""
+          fill
+          unoptimized
+          sizes="100vw"
+          className="pointer-events-none object-cover"
+        />
         <div className="relative z-10 mx-auto max-w-7xl px-6 text-center">
           <div className="mb-5">
             <div className="mx-auto mb-5 inline-flex w-full max-w-[650px] justify-center rounded-full bg-[#FBECEC] px-8 py-3">
@@ -114,7 +116,6 @@ export default function IMICollaborationSection() {
                     'IMI - Inovasi Molekuler Indonesia',
                   )}
                   className="cursor-zoom-in object-contain"
-                  priority
                   onError={() => setImiLogoError(true)}
                 />
               </div>

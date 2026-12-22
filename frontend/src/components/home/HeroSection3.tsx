@@ -11,11 +11,11 @@ export default function HeroSection3() {
         background: '#ffffff',
       }}
     >
-      {/* SVG Background */}
+      {/* Keep the cream background without downloading the embedded 12 MB raster. */}
       <div
         className="pointer-events-none absolute inset-0 z-0"
         style={{
-          backgroundImage: 'url(/assets/Hero/Section2,3,LokasiKmiBg.svg)',
+          backgroundImage: 'linear-gradient(120deg, #FFFFFF 55%, #FBF2DC)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',

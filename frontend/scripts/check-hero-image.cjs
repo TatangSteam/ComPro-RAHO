@@ -4,10 +4,12 @@ const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
 const React = require('react');
+const sharp = require('sharp');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '../src');
 const cache = new Map();
+assert.ok(sharp.versions.vips, 'Production image optimization requires the native Sharp runtime.');
 
 // Render the real Next Image component: a plain <img> mock cannot catch a
 // regression in the URL/srcset selected by Next's production image loader.
@@ -52,6 +54,7 @@ const Hero = load(
 const ProgramJourney = load(
   path.join(root, 'components/home/ProgramJourneySection.tsx'),
 ).default;
+const Home = load(path.join(root, 'app/page.tsx')).default;
 const { LanguageContext } = load(
   path.join(root, 'components/LanguageProvider.tsx'),
 );
@@ -105,6 +108,17 @@ for (const language of ['id', 'en', 'zh']) {
   });
   assert.doesNotMatch(journeyHtml, /\/_next\/image\?/);
   journeyDom.window.close();
+
+  const homepageHtml = renderToStaticMarkup(React.createElement(
+    LanguageContext.Provider, {value: {language, setLanguage() {}}}, React.createElement(Home),
+  ));
+  assert.doesNotMatch(homepageHtml, /Section1BG\.svg|Section2,3,LokasiKmiBg\.svg|GIFNANOBUBBLE\.mp4/);
+  const homepageDom = new JSDOM(homepageHtml);
+  const video = homepageDom.window.document.querySelector('video');
+  assert.equal(video.getAttribute('preload'), 'none');
+  assert.equal(video.hasAttribute('autoplay'), false);
+  assert.equal(video.querySelector('source'), null);
+  homepageDom.window.close();
 }
 console.log(
   'PASS real Next Image in ID/EN/ZH: hero and all four journey cards use bundled WebP directly, preserve fill and keep the correct translated/decorative alt attributes',

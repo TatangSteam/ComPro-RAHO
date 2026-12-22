@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const sharp = require('sharp');
 
 const origin =
   process.env.HERO_CHECK_ORIGIN ||
@@ -28,6 +29,8 @@ async function waitForHomepage() {
 async function main() {
   console.log('Checking deployed homepage, hero and program journey images...');
   const html = await waitForHomepage();
+  assert.doesNotMatch(html, /Section1BG\.svg|Section2,3,LokasiKmiBg\.svg/, 'Homepage must not request the old 12 MB raster backgrounds.');
+  assert.doesNotMatch(html, /GIFNANOBUBBLE\.mp4/, 'Below-fold video must not download before its section is visible.');
   const image = (html.match(/<img\b[^>]*>/g) || []).find((tag) =>
     tag.includes('wellness-consultation.webp'),
   );
@@ -59,6 +62,13 @@ async function main() {
     assert.match(image, /\balt="[^"]+"/, `Journey image must keep its accessible description: ${imagePath}`);
   }
   await Promise.all([asset, ...journeyAssets].map(checkAsset));
+  const optimized = await fetch(new URL('/_next/image?url=%2Fassets%2FLOGORAHO.png&w=128&q=75', origin), {
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(optimized.status, 200, 'Native logo optimization failed.');
+  const metadata = await sharp(Buffer.from(await optimized.arrayBuffer())).metadata();
+  assert.equal(metadata.width, 128);
+  assert.ok(metadata.height > 0);
   console.log('PASS deployed hero and all four program journey images: direct WebP URLs and exact bundled bytes.');
 }
 

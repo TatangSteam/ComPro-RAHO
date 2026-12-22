@@ -12,10 +12,6 @@ import ProgramJourneySection from '@/components/home/ProgramJourneySection';
 import LocationsSection from '@/components/home/LocationsSection';
 import KisahPasienSection from '@/components/home/KisahPasienSection';
 import IMICollaborationSection from '@/components/home/IMICollaborationSection';
-import PagePreloader from '@/components/Shared/PagePreloader';
-
-// Only preload the initially visible hero; other panels load as needed.
-const PRELOAD_IMAGES = ['/assets/Hero/wellness-consultation.webp'];
 
 export default function Home() {
   const { t: translateLabel } = useLanguage();
@@ -29,6 +25,7 @@ export default function Home() {
     try {
       const res = await axios.get<Article[]>(
         `${process.env.NEXT_PUBLIC_API_URL}/articles`,
+        { params: { category: 'kisah-pasien', published: 'true', limit: 6 } },
       );
       const publishedArticles = res.data.filter((a) => a.published);
 
@@ -55,8 +52,6 @@ export default function Home() {
         background: '#ffffff',
       }}
     >
-      <PagePreloader images={PRELOAD_IMAGES} />
-
       <div className="home-snap-panel relative">
         <WelcomeHeroSection />
       </div>

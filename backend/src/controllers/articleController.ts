@@ -9,9 +9,23 @@ export const getAllArticles = async (
   res: Response,
 ): Promise<void> => {
   res.setHeader('Cache-Control', 'no-store');
+  const {category, published, limit} = req.query;
+  if (
+    (category !== undefined && (typeof category !== 'string' || !category.trim() || category.length > 100)) ||
+    (published !== undefined && published !== 'true' && published !== 'false') ||
+    (limit !== undefined && (typeof limit !== 'string' || !/^[1-9]\d?$/.test(limit) || Number(limit) > 50))
+  ) {
+    res.status(400).json({error: 'Filter artikel tidak valid.'});
+    return;
+  }
   try {
     const articles = await prisma.article.findMany({
       orderBy: { createdAt: 'desc' },
+      ...((category !== undefined || published !== undefined) ? {where: {
+        ...(typeof category === 'string' ? {category: category.trim()} : {}),
+        ...(published !== undefined ? {published: published === 'true'} : {}),
+      }} : {}),
+      ...(typeof limit === 'string' ? {take: Number(limit)} : {}),
     });
     res.json(articles);
   } catch (error) {
