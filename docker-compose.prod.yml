@@ -12,6 +12,7 @@ services:
     environment:
       LT_LOAD_ONLY: en,id,zh
       LT_DISABLE_WEB_UI: 'true'
+      LT_UPDATE_MODELS: 'true'
     volumes:
       - translation_models:/home/libretranslate/.local:rw
     healthcheck:
