@@ -12,6 +12,7 @@
     "check:language": "node scripts/check-language-preference.cjs",
     "check:translation-editor": "node scripts/check-translation-editor.cjs",
     "check:hero-image": "node scripts/check-hero-image.cjs",
+    "check:auth-image": "node scripts/check-auth-image.cjs",
     "check:deployed-hero": "node scripts/check-deployed-hero.cjs",
     "check:excel-import": "node scripts/check-excel-import.cjs"
   },

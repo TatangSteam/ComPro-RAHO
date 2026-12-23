@@ -74,6 +74,7 @@ export default function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 onClick={() => handleNavClick(link.href)}
                 className={`text-sm font-medium transition-all duration-300 hover:text-[#D6B85A] relative ${
                   isActiveLink(link.href) ? 'text-[#D6B85A]' : 'text-gray-100'
@@ -155,6 +156,7 @@ export default function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    prefetch={false}
                     onClick={() => handleNavClick(link.href)}
                     className={`text-sm font-medium transition-colors hover:text-[#D6B85A] py-2 px-3 rounded-lg hover:bg-white/5 ${
                       isActiveLink(link.href)

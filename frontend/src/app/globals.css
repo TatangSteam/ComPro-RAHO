@@ -151,6 +151,16 @@ html:lang(zh-Hans) .ql-editor {
       scroll-behavior: auto;
     }
   }
+
+  .rising-bubbles[data-active="false"] .rising-bubble {
+    animation-play-state: paused;
+  }
+
+  @media (max-width: 767px) {
+    .home-scroll-snap .rising-bubbles {
+      display: none;
+    }
+  }
 }
 
 @keyframes animStar {
@@ -179,6 +189,8 @@ html:lang(zh-Hans) .ql-editor {
   .rising-bubble {
     position: absolute;
     bottom: -120px;
+    --bubble-rise: -110vh;
+    will-change: transform, opacity;
     border-radius: 50%;
     opacity: 0;
     animation: rise-bubble var(--dur, 10s) var(--delay, 0s) infinite ease-in;
@@ -201,9 +213,8 @@ html:lang(zh-Hans) .ql-editor {
 
   @keyframes rise-bubble {
     0% {
-      bottom: -120px;
       opacity: 0;
-      transform: translateX(0) scale(0.7);
+      transform: translate3d(0, 0, 0) scale(0.7);
     }
     8% { opacity: 0.85; }
     15% { opacity: 0.95; }
@@ -211,10 +222,14 @@ html:lang(zh-Hans) .ql-editor {
     80% { opacity: 0.9; }
     92% { opacity: 0.5; }
     100% {
-      bottom: 110%;
       opacity: 0;
-      transform: translateX(var(--drift, 80px)) scale(1.2);
+      transform: translate3d(var(--drift, 80px), calc(var(--bubble-rise) - 120px), 0) scale(1.2);
     }
+  }
+
+  @supports (height: 1cqh) {
+    .rising-bubbles { container-type: size; }
+    .rising-bubble { --bubble-rise: -110cqh; }
   }
 
   .rising-bubble:nth-child(1)  { width: 40px; height: 40px; left: 10%; --dur: 16s;  --delay: 0s;   --drift: 80px;   }
@@ -238,54 +253,7 @@ html:lang(zh-Hans) .ql-editor {
   }
 }
 
-/* ── Animated Gradient Background ── */
-@property --gradient-color-1 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #FFFEFE;
-}
-
-@property --gradient-color-2 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #FBF2DC;
-}
-
-@property --gradient-color-3 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #F1D36B;
-}
-
-@keyframes gradient-shift {
-  0%, 100% {
-    --gradient-color-1: #FFFFFF;
-    --gradient-color-2: #FFFFFF;
-    --gradient-color-3: #FFFFFF;
-  }
-  33% {
-    --gradient-color-1: #FFFFFF;
-    --gradient-color-2: #FFFFFF;
-    --gradient-color-3: #FFFFFF;
-  }
-  66% {
-    --gradient-color-1: #FFFFFF;
-    --gradient-color-2: #FFFFFF;
-    --gradient-color-3: #FFFFFF;
-  }
-}
-
+/* This shared background is white throughout; it needs no animation. */
 .animated-gold-gradient {
-  --gradient-color-1: #FFFFFF;
-  --gradient-color-2: #FFFFFF;
-  --gradient-color-3: #FFFFFF;
-  animation: gradient-shift 12s ease-in-out infinite;
   background: #FFFFFF;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animated-gold-gradient {
-    animation: none;
-    background: #FFFFFF;
-  }
 }

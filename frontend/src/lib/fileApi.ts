@@ -10,7 +10,7 @@ export function extractKeyFromUrl(fileUrl?: string): string | undefined {
   }
 }
 
-export async function createAuthenticatedObjectUrl(fileUrl?: string): Promise<string | undefined> {
+export async function createAuthenticatedObjectUrl(fileUrl?: string, signal?: AbortSignal): Promise<string | undefined> {
   if (!fileUrl) return undefined;
   // Build API path reliably and avoid duplicating `/api` segments.
   const baseRaw = process.env.NEXT_PUBLIC_API_URL || '';
@@ -42,12 +42,13 @@ export async function createAuthenticatedObjectUrl(fileUrl?: string): Promise<st
   try {
     const res = await fetch(apiPath, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      signal,
     });
     if (!res.ok) return undefined;
     const blob = await res.blob();
     return URL.createObjectURL(blob);
   } catch (error) {
-    console.error('createAuthenticatedObjectUrl error:', error);
+    if (!signal?.aborted) console.error('createAuthenticatedObjectUrl error:', error);
     return undefined;
   }
 }

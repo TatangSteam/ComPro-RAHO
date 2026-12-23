@@ -112,7 +112,7 @@ export default function PartnerNetworkSection({
     );
     return {
       cabangLocations: sortLocationsForDisplay(
-        matching.filter((location) => location.category === 'cabang'),
+        locations.filter((location) => location.category === 'cabang'),
       ),
       partnershipLocations: sortLocationsForDisplay(
         matching.filter((location) => location.category !== 'cabang'),
@@ -129,8 +129,8 @@ export default function PartnerNetworkSection({
     currentPage * PARTNERS_PER_PAGE,
     (currentPage + 1) * PARTNERS_PER_PAGE,
   );
-  const hasResults =
-    cabangLocations.length > 0 || partnershipLocations.length > 0;
+  const hasResults = locations.length > 0;
+  const hasPartners = locations.some((location) => location.category !== 'cabang');
   const searchId = `${sectionId}-search`;
   const titleId = `${sectionId}-title`;
 
@@ -171,27 +171,6 @@ export default function PartnerNetworkSection({
               }
             />
           </p>
-          <div className="relative mx-auto mt-7 max-w-lg">
-            <label htmlFor={searchId} className="sr-only">
-              <LocalizedText value={'Cari kota atau nama partner'} />
-            </label>
-            <Search
-              className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8B8375]"
-              aria-hidden="true"
-            />
-            <input
-              id={searchId}
-              type="search"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(0);
-              }}
-              placeholder={translateLabel('Cari kota atau nama partner...')}
-              disabled={loading || error || locations.length === 0}
-              className="min-h-[52px] w-full rounded-full border border-[#E2D9C8] bg-white py-3 pl-12 pr-5 text-sm text-[#292723] shadow-[0_3px_12px_rgba(62,44,15,0.04)] placeholder:text-[#8B8375] focus:border-[#B69133] focus:outline-none focus:ring-2 focus:ring-[#B69133]/20 disabled:opacity-60"
-            />
-          </div>
         </div>
 
         {loading ? (
@@ -339,7 +318,7 @@ export default function PartnerNetworkSection({
                 </div>
               </div>
             )}
-            {currentPartners.length > 0 && (
+            {hasPartners && (
               <div>
                 <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
                   <h3 className="text-xl font-semibold sm:text-2xl">
@@ -351,43 +330,81 @@ export default function PartnerNetworkSection({
                     />
                   </p>
                 </div>
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {currentPartners.map((location) => (
-                    <article
-                      key={location.id}
-                      className={`group flex min-w-0 flex-col transition-shadow hover:shadow-[0_8px_24px_rgba(62,44,15,0.08)] ${CARD}`}
-                    >
-                      <LocationPhoto location={location} />
-                      <div className="flex flex-1 flex-col p-5 sm:p-6">
-                        <h4 className="break-words text-lg font-semibold leading-snug">
-                          <LocalizedText value={location.name} />
-                        </h4>
-                        <p className="mt-2 flex items-center gap-2 text-sm text-[#8D6920]">
-                          <MapPin
-                            className="h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <LocalizedText value={location.city} />
-                        </p>
-                        {location.phone && (
-                          <p className="mt-4 flex items-center gap-2 text-xs text-[#6C665C]">
-                            <Phone
-                              className="h-3.5 w-3.5 shrink-0 text-[#A58028]"
+                <div className="relative mb-6 w-full max-w-lg">
+                  <label htmlFor={searchId} className="sr-only">
+                    <LocalizedText value={'Cari kota atau nama partner'} />
+                  </label>
+                  <Search
+                    className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8B8375]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id={searchId}
+                    type="search"
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setPage(0);
+                    }}
+                    placeholder={translateLabel('Cari kota atau nama partner...')}
+                    className="min-h-[52px] w-full rounded-full border border-[#E2D9C8] bg-white py-3 pl-12 pr-5 text-sm text-[#292723] shadow-[0_3px_12px_rgba(62,44,15,0.04)] placeholder:text-[#8B8375] focus:border-[#B69133] focus:outline-none focus:ring-2 focus:ring-[#B69133]/20"
+                  />
+                </div>
+                {currentPartners.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {currentPartners.map((location) => (
+                      <article
+                        key={location.id}
+                        className={`group flex min-w-0 flex-col transition-shadow hover:shadow-[0_8px_24px_rgba(62,44,15,0.08)] ${CARD}`}
+                      >
+                        <LocationPhoto location={location} />
+                        <div className="flex flex-1 flex-col p-5 sm:p-6">
+                          <h4 className="break-words text-lg font-semibold leading-snug">
+                            <LocalizedText value={location.name} />
+                          </h4>
+                          <p className="mt-2 flex items-center gap-2 text-sm text-[#8D6920]">
+                            <MapPin
+                              className="h-4 w-4 shrink-0"
                               aria-hidden="true"
                             />
-                            <LocalizedText value={location.phone} />
+                            <LocalizedText value={location.city} />
                           </p>
-                        )}
-                        {location.address && (
-                          <p className="mt-2 text-xs leading-5 text-[#6C665C]">
-                            <LocalizedText value={location.address} />
-                          </p>
-                        )}
-                        <LocationLinks location={location} />
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                          {location.phone && (
+                            <p className="mt-4 flex items-center gap-2 text-xs text-[#6C665C]">
+                              <Phone
+                                className="h-3.5 w-3.5 shrink-0 text-[#A58028]"
+                                aria-hidden="true"
+                              />
+                              <LocalizedText value={location.phone} />
+                            </p>
+                          )}
+                          {location.address && (
+                            <p className="mt-2 text-xs leading-5 text-[#6C665C]">
+                              <LocalizedText value={location.address} />
+                            </p>
+                          )}
+                          <LocationLinks location={location} />
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-[20px] border border-[#E5DAC5] bg-white/85 px-6 py-12 text-center" role="status">
+                    <h4 className="text-lg font-semibold">
+                      <LocalizedText value={'Lokasi tidak ditemukan'} />
+                    </h4>
+                    <p className="mt-2 text-sm leading-6 text-[#6C665C]">
+                      <LocalizedText value={'Coba nama kota atau partner lain untuk menemukan lokasi terdekat.'} />
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { setSearch(''); setPage(0); }}
+                      className={`mt-4 rounded-lg px-3 py-2 text-sm font-semibold text-[#85631D] underline underline-offset-4 ${FOCUS}`}
+                    >
+                      <LocalizedText value={'Tampilkan semua lokasi'} />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
             {totalPages > 1 && (

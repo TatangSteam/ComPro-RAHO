@@ -10,6 +10,16 @@ const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '../src');
 const cache = new Map();
 assert.ok(sharp.versions.vips, 'Production image optimization requires the native Sharp runtime.');
+const styles = require('postcss').parse(fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8'));
+let bubbleAnimation = false;
+styles.walkAtRules('keyframes', rule => {
+  if (rule.params !== 'rise-bubble') return;
+  bubbleAnimation = true;
+  rule.walkDecls(declaration => {
+    assert.ok(['transform', 'opacity'].includes(declaration.prop), 'Bubble animation must not trigger layout or repaint every frame.');
+  });
+});
+assert.ok(bubbleAnimation);
 
 // Render the real Next Image component: a plain <img> mock cannot catch a
 // regression in the URL/srcset selected by Next's production image loader.
@@ -117,6 +127,7 @@ for (const language of ['id', 'en', 'zh']) {
   const video = homepageDom.window.document.querySelector('video');
   assert.equal(video.getAttribute('preload'), 'none');
   assert.equal(video.hasAttribute('autoplay'), false);
+  assert.equal(video.hasAttribute('loop'), true);
   assert.equal(video.querySelector('source'), null);
   homepageDom.window.close();
 }

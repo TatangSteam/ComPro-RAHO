@@ -33,7 +33,7 @@ function load(file) {
     if (name === 'next/link')
       return {
         __esModule: true,
-        default: ({ children, ...props }) =>
+        default: ({ children, prefetch, ...props }) =>
           React.createElement('a', props, children),
       };
     if (name === 'next/image')
@@ -363,10 +363,12 @@ check('article detail and dates use English', () => {
 });
 check('location search placeholder and empty state', () => {
   const html = render('components/tentang-kami/PartnerNetworkSection.tsx', {
-    locations: [],
+    locations: [{id: 'search-partner', name: 'Test Partner', city: 'Jakarta', address: 'Test address', category: 'partnership'}],
   });
   assert.match(html, /Search by city or partner name/);
   assert.doesNotMatch(html, /Cari kota|Informasi lokasi segera hadir/);
+  const empty = render('components/tentang-kami/PartnerNetworkSection.tsx', {locations: []});
+  assert.doesNotMatch(empty, /type="search"|Informasi lokasi segera hadir/);
 });
 check('canvas title follows language', () => {
   const { drawBackgroundTexture } = load(

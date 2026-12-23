@@ -30,46 +30,14 @@ export default function NanoBubbleFeatureSection() {
     if (!video) return;
     if (!videoRequested || !videoVisible) {
       video.pause();
-      return;
+    } else {
+      void video.play().catch(() => {
+        // The user can still scroll normally if autoplay is unavailable.
+      });
     }
 
-    let animationFrameId = 0;
-    let previousTimestamp = 0;
-
-    const rewind = (timestamp: number) => {
-      if (!previousTimestamp) previousTimestamp = timestamp;
-
-      const elapsedSeconds = (timestamp - previousTimestamp) / 1000;
-      previousTimestamp = timestamp;
-      video.currentTime = Math.max(0, video.currentTime - elapsedSeconds);
-
-      if (video.currentTime > 0) {
-        animationFrameId = window.requestAnimationFrame(rewind);
-        return;
-      }
-
-      previousTimestamp = 0;
-      video.currentTime = 0;
-      void video.play().catch(() => {
-        // Autoplay can be deferred by the browser until the video is visible.
-      });
-    };
-
-    const handleEnded = () => {
-      video.pause();
-      previousTimestamp = 0;
-      animationFrameId = window.requestAnimationFrame(rewind);
-    };
-
-    video.addEventListener('ended', handleEnded);
-    void video.play().catch(() => {
-      // The user can still scroll normally if autoplay is unavailable.
-    });
-
     return () => {
-      video.removeEventListener('ended', handleEnded);
       video.pause();
-      window.cancelAnimationFrame(animationFrameId);
     };
   }, [videoRequested, videoVisible]);
 
@@ -260,6 +228,7 @@ export default function NanoBubbleFeatureSection() {
             <video
               ref={videoRef}
               muted
+              loop
               playsInline
               preload={videoRequested ? 'metadata' : 'none'}
               disablePictureInPicture

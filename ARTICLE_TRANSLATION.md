@@ -145,6 +145,10 @@ The homepage requests `GET /api/articles?category=kisah-pasien&published=true&li
 
 Sharp is a production dependency for native optimization of remaining images such as logos. Both the frontend builder and Alpine runner verify that its native binary loads; the deployment check also decodes a real optimized logo response. This avoids silently falling back to Next 14's Squoosh path when Sharp is missing. See [Next.js production image guidance](https://nextjs.org/docs/messages/sharp-missing-in-production).
 
+Decorative bubbles now animate only transforms and opacity, using their container height for travel. They pause outside the visible shared panel and are omitted on small screens. The shared white background no longer runs an inherited-color animation with identical endpoints. The video uses the browser's native loop instead of seeking backward on every animation frame. The component check rejects layout-changing bubble keyframes. These rendering changes are separate from production request latency; low Docker CPU limits and proxy/network behavior still require runtime measurements on the production host.
+
+`AuthImage` starts its authenticated blob request only when the image is near the viewport, using the homepage scroll container when present. Previously its `loading="lazy"` attribute delayed decoding while JavaScript still fetched every image immediately. Source changes/unmounts abort pending requests and revoke old blob URLs. Eager images and browsers without IntersectionObserver still load normally. Navbar links also defer prefetching until navigation, so opening the homepage does not additionally render/download the article listing in the background. The Docker build runs `npm run check:auth-image` to verify deferred requests, preserved authentication and cancellation.
+
 Browser checks reproduced four incomplete journey images after more than 20 seconds on the production homepage. The revised production build was checked in isolated headless Chrome sessions at desktop and mobile widths: all four images decoded, no old SVGs or initial video request occurred, and the video played after scrolling into view and paused after scrolling away. These are local build results, not a production latency guarantee. `npm run check:hero-image` and the deployment image check reject the old background/video loading behavior. Backend Docker builds run `npm run check:article-list` for listing compatibility and filter validation.
 
 ~~~sh
@@ -156,6 +160,7 @@ npm run check:translation-editor
 npm run check:editor
 npm run check:excel-import
 npm run check:hero-image
+npm run check:auth-image
 npx tsc --noEmit
 npm run build
 

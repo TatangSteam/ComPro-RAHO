@@ -1,7 +1,7 @@
 'use client';
 import { useLanguage } from '@/components/LanguageProvider';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Article } from '@/types';
 import NanoBubbleFeatureSection from '@/components/home/NanoBubbleFeatureSection';
@@ -16,6 +16,18 @@ import IMICollaborationSection from '@/components/home/IMICollaborationSection';
 export default function Home() {
   const { t: translateLabel } = useLanguage();
   const [kisahPasienArticles, setKisahPasienArticles] = useState<Article[]>([]);
+  const bubblesRef = useRef<HTMLDivElement>(null);
+  const [bubblesVisible, setBubblesVisible] = useState(false);
+
+  useEffect(() => {
+    const bubbles = bubblesRef.current;
+    if (!bubbles || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setBubblesVisible(entry.isIntersecting);
+    }, {root: bubbles.closest('.home-scroll-snap')});
+    observer.observe(bubbles);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     fetchArticles();
@@ -75,7 +87,7 @@ export default function Home() {
           className="absolute inset-0 pointer-events-none"
           style={{ zIndex: 1 }}
         >
-          <div className="rising-bubbles" aria-hidden="true">
+          <div ref={bubblesRef} className="rising-bubbles" data-active={bubblesVisible} aria-hidden="true">
             {Array.from({ length: 12 }).map((_, index) => (
               <div className="rising-bubble" key={index} />
             ))}
